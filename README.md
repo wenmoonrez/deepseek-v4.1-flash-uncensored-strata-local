@@ -166,6 +166,12 @@ The Copilot block sets the thinking level. Its path has to match the provider `n
 
 The URL includes `/chat/completions`. That is what VS Code wants. Cursor does not.
 
+Copilot copies every visible BYOK model into the `task` tool and sends that list to this server. An OpenRouter provider adds its whole catalog to that list. A saved chat is reused only when the prompt before the first user message still matches. When the OpenRouter catalog changes, that prefix changes, and the chat is read again from the start.
+
+To keep the OpenRouter catalog out of the prompt, run **Chat: Manage Language Models** and hide the OpenRouter group. This VS Code build leaves hidden models out of the list it gives the agent host. Leave the local DeepSeek model visible, and leave `chat.agentHost.byokModels.enabled` on, so the chat can still use this server. A model you show again is sent again.
+
+A newly published OpenRouter model starts visible. Removing the OpenRouter provider from `chatLanguageModels.json` stops that catalog from being registered. The next request after the list changes reads the prompt again. Later turns reuse the new prefix. The Strata server keeps running.
+
 ## Cursor
 
 Cursor does not call `127.0.0.1` on your PC. Its own servers build the prompt and then call the base URL, so localhost is their machine, not yours. Put a public HTTPS address in front of port 8081. Open **Cursor Settings → Models**. The screen should look like this:
