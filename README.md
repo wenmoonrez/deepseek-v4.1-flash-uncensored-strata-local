@@ -38,7 +38,7 @@ This launcher's menu row is the uncensored Q2_K-Fast pack. That row is option 1.
 
 ## Option 1. Terminal (recommended)
 
-`Strata.bat` is the way to run this pack. It writes `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and starts `python -m serve.server` from `%LOCALAPPDATA%\Strata\terminal\current`. The server listens on `0.0.0.0:8081`. The model id is `deepseek-v4.1-flash`. Saved chats are `slot-*.bin` in `launch\ds4-slots`.
+`Strata.bat` is the way to run this pack. It writes `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and starts `python -m serve.server` from `%LOCALAPPDATA%\Strata\terminal\current`. The server listens on `0.0.0.0:8081`. The model id is `deepseek-v4.1-flash`. Saved chats are `slot-*.bin` in `launch\ds4-slots`. When the patched engine is on this PC, the launcher points that launch file at it, and a chat that contains pictures is saved with the text chats. See `image-slots`.
 
 ```text
 %LOCALAPPDATA%\Strata\terminal\current\          junction to terminal\0.1.59
@@ -267,7 +267,10 @@ About 304 GB for the seven shards. The Engram table is inside that download. Cop
 `http://127.0.0.1:8081/v1/chat/completions`. Model id `deepseek-v4.1-flash`. Send the API key from your launch JSON as a Bearer token.
 
 **Does quitting the window lose the chat?**  
-Q on the stats screen saves, then unloads. Closing with Stop, or starting a second model, does not save the chat that is only in memory.
+Q on the stats screen saves, then unloads. Closing with Stop, or starting a second model, leaves the chat that is only in memory unsaved. With the patched engine, that save includes a chat that contains pictures.
+
+**Where is the picture-slot engine?**  
+`image-slots` has the engine patch and the server patch. The built `strata-dsv41` 0.1.59.1 stays on this PC, under `%USERPROFILE%\strata-deepseek-uncensored\strata-dsv41-image-slots`. The next launcher start uses it when that exe is present.
 
 **Where are the weights?**  
 [AtomicChat's uncensored Q2_K-Fast GGUF](https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF). This repo is the launcher.

@@ -772,8 +772,20 @@ function Clear-StandbyCache {
     }
 }
 
+function Use-ImageSlotEngine([string]$configPath) {
+    $exe = Join-Path $env:USERPROFILE 'strata-deepseek-uncensored\strata-dsv41-image-slots\engine-dsv41\0.1.59.1-windows-x86_64-cuda-cuda13-src\strata-dsv41.exe'
+    if (-not (Test-Path -LiteralPath $exe)) { return }
+    $text = [IO.File]::ReadAllText($configPath)
+    $escaped = $exe.Replace('\', '\\')
+    $updated = [regex]::Replace($text, '("exe"\s*:\s*")[^"]*(")', ('${1}' + $escaped + '${2}'), 1)
+    if ($updated -eq $text) { return }
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    [IO.File]::WriteAllText($configPath, $updated, $utf8)
+}
+
 function Start-Model($model) {
     if (Get-ListenerPid) { Stop-RunningModel }
+    Use-ImageSlotEngine $model.Config
     $outLog = Join-Path $env:TEMP 'strata-launcher.out.log'
     $errLog = Join-Path $env:TEMP 'strata-launcher.err.log'
     $cmdFile = Join-Path $env:TEMP 'strata-start.cmd'
