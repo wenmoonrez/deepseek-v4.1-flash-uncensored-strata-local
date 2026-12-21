@@ -1,5 +1,5 @@
 diff --git a/engine/src/dsv41/ds4_main.cpp b/engine/src/dsv41/ds4_main.cpp
-index 51e8c84..7ed6453 100644
+index 51e8c84..ef0c292 100644
 --- a/engine/src/dsv41/ds4_main.cpp
 +++ b/engine/src/dsv41/ds4_main.cpp
 @@ -523,7 +523,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
@@ -10,18 +10,32 @@ index 51e8c84..7ed6453 100644
      // (DS4_SERVE_DUMP=<prefix>, tests: request i's logits - the prompt's last row, then every decode step's rows - into
      //  <prefix>.<i>.f32, to compare a request's logits byte for byte across processes and histories)
      const char* dump_prefix = std::getenv("DS4_SERVE_DUMP");
-@@ -555,8 +554,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -555,8 +554,10 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
      // reads on from them.  STRATA_DS4_SLOT_GB (16) caps the folder's .bin files: at start, and after every write, the
      // folder's least recently used conversation is removed while they are over it (never the one just written, so a
      // conversation bigger than the cap stays).  STRATA_DS4_SLOT_MIN (1024) is the shortest conversation set aside (a
 -    // shorter one is read again in about the time its slot would take).  Text only: a conversation that holds pictures
 -    // is not set aside, and a prompt with pictures takes none back.
-+    // shorter one is read again in about the time its slot would take).  Image identities accompany the tokens, so
++    // shorter one is read again in about the time its slot would take).  A prompt that leaves the conversation sets it
++    // aside in RAM.  The folder is written when the engine ends, and every STRATA_DS4_SLOT_EVERY (10) requests.  The
++    // same conversation keeps one file: a later save overwrites it.  Image identities accompany the tokens, so
 +    // only a prefix with the same pictures at the same positions can be reused.
      const auto env_num = [](const char* k, double d) { const char* v = std::getenv(k); return v ? std::atof(v) : d; };
      const bool slot_keep =
          std::getenv("STRATA_DS4_SLOT_KEEP") != nullptr && std::atoi(std::getenv("STRATA_DS4_SLOT_KEEP")) != 0;
-@@ -573,6 +572,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -565,14 +566,18 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+     const size_t slot_min = (size_t) std::max(1.0, env_num("STRATA_DS4_SLOT_MIN", 1024));
+     const double slot_days = env_num("STRATA_DS4_SLOT_DAYS", 7);
+     const uint64_t slot_budget = (uint64_t) (env_num("STRATA_DS4_SLOT_GB", 16) * 1073741824.0);
++    const int slot_every = std::max(1, (int) env_num("STRATA_DS4_SLOT_EVERY", 10));
++    int slot_seen = 0;
+     namespace fs = std::filesystem;
+     std::filesystem::path slot_dir;
+     struct Slot {
+         std::vector<int32_t> tokens;
+-        std::string path;                            // empty: the state is in data (RAM)
++        std::string path;                            // the file this conversation owns; empty until its first write.
++                                                     // data set: the current state is in RAM, and the file is the last write
          uint64_t bytes = 0, used = 0;
          std::shared_ptr<std::vector<uint8_t>> data;   // the RAM slot's bytes (null: a file slot)
          std::vector<int64_t> cks;                     // the positions short of its end it can be taken back at
@@ -29,7 +43,7 @@ index 51e8c84..7ed6453 100644
      };
      std::vector<Slot> slots;
      uint64_t slot_clock = 0, slot_seq = 0;
-@@ -589,13 +589,13 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -589,13 +594,13 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
      };
      const auto meta_of = [](const std::string& bin) { return bin.substr(0, bin.size() - 4) + ".meta"; };
      const auto meta_write = [&](const std::string& path, const std::vector<int32_t>& toks, uint64_t bytes,
@@ -48,33 +62,156 @@ index 51e8c84..7ed6453 100644
      };
      const auto slot_age_days = [](const std::string& p) {
          std::error_code ec;
-@@ -676,7 +676,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -603,14 +608,18 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+         if (ec) return 1e9;
+         return std::chrono::duration<double>(fs::file_time_type::clock::now() - t).count() / 86400.0;
+     };
+-    const auto slot_drop = [&](size_t i) {
+-        if (slots[i].data)   // a RAM slot: its buffer simply dies
+-            slots[i].data.reset();
+-        else {
++    const auto slot_drop = [&](size_t i, bool remove_file = true) {
++        if (remove_file && !slots[i].path.empty() && !slots[i].data) {
++            std::error_code ec;
++            std::filesystem::remove(slots[i].path, ec);
++            std::filesystem::remove(meta_of(slots[i].path), ec);
++        } else if (remove_file && !slots[i].path.empty() && slots[i].data) {
++            // a RAM slot can still own the file from its last write
+             std::error_code ec;
+             std::filesystem::remove(slots[i].path, ec);
+             std::filesystem::remove(meta_of(slots[i].path), ec);
+         }
++        slots[i].data.reset();
+         slots.erase(slots.begin() + (long) i);
+     };
+     const auto slot_count = [&](int& ram, int& disk) {
+@@ -661,10 +670,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+                          slot_dir.string().c_str());
+             return false;
+         }
+-        const auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
+-                               std::chrono::system_clock::now().time_since_epoch()).count();
+-        const std::string path =
+-            (slot_dir / ("slot-" + std::to_string(stamp) + "-" + std::to_string(++slot_seq) + ".bin")).string();
++        std::string path = s.path;
++        if (path.empty()) {
++            const auto stamp = std::chrono::duration_cast<std::chrono::milliseconds>(
++                                   std::chrono::system_clock::now().time_since_epoch()).count();
++            path = (slot_dir / ("slot-" + std::to_string(stamp) + "-" + std::to_string(++slot_seq) + ".bin")).string();
++        }
+         {
+             std::ofstream f(path + ".tmp", std::ios::binary | std::ios::trunc);
+             f.write((const char*) s.data->data(), (std::streamsize) s.data->size());
+@@ -675,8 +686,10 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+                 return false;
              }
          }
++        std::filesystem::remove(path, ec);   // Windows will not rename over a file that is already there
++        ec.clear();
          fs::rename(path + ".tmp", path, ec);
 -        if (ec || !meta_write(meta_of(path), s.tokens, s.data->size(), s.cks)) {
 +        if (ec || !meta_write(meta_of(path), s.tokens, s.data->size(), s.cks, s.images)) {
              std::filesystem::remove(path + ".tmp", ec);
              std::filesystem::remove(path, ec);
              std::fprintf(stderr, "ds4 slots: writing %s failed\n", path.c_str());
-@@ -704,9 +704,14 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -703,21 +716,41 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+                                      "when it comes back\n", e.c_str());
              return;
          }
-         for (size_t i = slots.size(); i-- > 0;)   // an earlier state of this conversation is superseded
+-        for (size_t i = slots.size(); i-- > 0;)   // an earlier state of this conversation is superseded
 -            if (slots[i].tokens.size() <= t.size() && std::equal(slots[i].tokens.begin(), slots[i].tokens.end(), t.begin()))
-+            if (slots[i].tokens.size() <= t.size() && std::equal(slots[i].tokens.begin(), slots[i].tokens.end(), t.begin()) &&
-+                strata::ds4::image_prefix(slots[i].images, m.image_spans(), (int64_t) slots[i].tokens.size()) ==
-+                    (int64_t) slots[i].tokens.size())
-                 slot_drop(i);
+-                slot_drop(i);
 -        slots.push_back({t, "", bytes, ++slot_clock, nullptr, m.check_positions()});
 +        std::vector<strata::ds4::ImageSpan> images;
 +        for (const auto& im : m.image_spans())
 +            if (im.start < m.pos()) images.push_back(im);
-+        slots.push_back({t, "", bytes, ++slot_clock, nullptr, m.check_positions(), std::move(images)});
++        const auto shared_prefix = [&](const Slot& s) {
++            const size_t lim = std::min(s.tokens.size(), t.size());
++            size_t c = 0;
++            while (c < lim && s.tokens[c] == t[c]) ++c;
++            const int64_t p = strata::ds4::image_prefix(s.images, images, (int64_t) c);
++            return p <= 0 ? size_t{0} : std::min(c, (size_t) p);
++        };
++        std::string keep_path;
++        size_t best = SIZE_MAX;
++        size_t best_shared = 0;
++        for (size_t i = 0; i < slots.size(); ++i) {
++            const size_t shared = shared_prefix(slots[i]);
++            const bool grown = slots[i].tokens.size() <= t.size() && shared == slots[i].tokens.size();
++            const size_t longer = std::max(slots[i].tokens.size(), t.size());
++            const bool rewritten = shared >= slot_min && longer > 0 && shared * 5 >= longer * 4;
++            if ((grown || rewritten) && shared >= best_shared) {
++                best = i;
++                best_shared = shared;
++            }
++        }
++        if (best != SIZE_MAX) {
++            keep_path = slots[best].path;
++            slot_drop(best, false);   // the file stays: the next write overwrites it
++        }
++        for (size_t i = slots.size(); i-- > 0;) {   // any other earlier state of this conversation is superseded
++            const size_t shared = shared_prefix(slots[i]);
++            const bool grown = slots[i].tokens.size() <= t.size() && shared == slots[i].tokens.size();
++            const size_t longer = std::max(slots[i].tokens.size(), t.size());
++            if (grown || (shared >= slot_min && longer > 0 && shared * 5 >= longer * 4)) slot_drop(i);
++        }
++        slots.push_back({t, keep_path, bytes, ++slot_clock, nullptr, m.check_positions(), std::move(images)});
          slots.back().data = buf;
-         while (true) {   // past the cap: the least recently used conversation in RAM to the folder, or gone
-             int ram = 0, disk = 0;
-@@ -732,13 +737,14 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+-        while (true) {   // past the cap: the least recently used conversation in RAM to the folder, or gone
+-            int ram = 0, disk = 0;
+-            slot_count(ram, disk);
+-            if (ram <= slot_max) break;
+-            size_t lru = SIZE_MAX;
+-            for (size_t i = 0; i < slots.size(); ++i)
+-                if (slots[i].data && (lru == SIZE_MAX || slots[i].used < slots[lru].used)) lru = i;
+-            if (lru == SIZE_MAX) break;
+-            if (!slot_write_file(slots[lru])) slot_drop(lru);
+-        }
+         int ram = 0, disk = 0;
+         slot_count(ram, disk);
+         char msg[256];
+@@ -727,18 +760,55 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+                       slot_dir.string().c_str());
+         note(msg);
+     };
++    // write every conversation whose current state is in RAM.  The engine's end and every slot_every requests do this.
++    const auto slot_flush = [&](const char* why) {
++        if (slot_max <= 0) return;
++        const int bound = m.seq_bound();
++        for (int s = 0; s < m.seq_count(); ++s) {
++            m.seq_bind(s);
++            slot_put(why);
++        }
++        m.seq_bind(bound);
++        size_t written = 0;
++        for (size_t i = 0; i < slots.size();) {
++            if (!slots[i].data) {
++                ++i;
++                continue;
++            }
++            if (slot_write_file(slots[i])) {
++                ++written;
++                ++i;
++            } else slot_drop(i, false);
++        }
++        if (written > 0 || std::strcmp(why, " as the engine ended") == 0) {
++            int ram = 0, disk = 0;
++            slot_count(ram, disk);
++            char msg[256];
++            std::snprintf(msg, sizeof msg, "wrote %zu conversation(s) to %s; %d there in all", written,
++                          slot_dir.string().c_str(), disk);
++            note(msg);
++        }
++    };
++    const auto slot_after_request = [&] {
++        if (slot_max <= 0) return;
++        if (++slot_seen % slot_every != 0) return;
++        char why[64];
++        std::snprintf(why, sizeof why, " after %d requests", slot_every);
++        slot_flush(why);
++    };
+     // the kept conversation this prompt shares the most of - past `floor` tokens, what the model itself can go back
+     // to - back in the model: the tokens it covers (0: none).  A conversation the prompt continues whole comes back
      // whole (`whole`); one it leaves part way - a retried prompt, a history the client renders again without the
      // earlier reasoning - comes back at its latest checkpoint the prompt still agrees with (the end of a prompt, the
      // position before it, the anchor where its run of continued prompts began).
@@ -92,7 +229,7 @@ index 51e8c84..7ed6453 100644
          if (best == SIZE_MAX) return 0;
          const size_t whole_len = slots[best].tokens.size();
          const auto t0 = std::chrono::steady_clock::now();
-@@ -761,6 +767,13 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -761,6 +831,13 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                  } else e = slots[best].path + " is empty";
              } else e = "cannot read " + slots[best].path;
          }
@@ -106,7 +243,7 @@ index 51e8c84..7ed6453 100644
          if (!back) {
              note("taking a conversation back failed (" + (e.empty() ? std::string("it did not load") : e) +
                   ") - reading its prompt again");
-@@ -793,11 +806,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -793,11 +870,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
      // unrelated one, with or without STRATA_DS4_SLOT_KEEP - takes it back and reads only the rest.  It is the state the read
      // itself keeps at that point (a whole read up to it).  STRATA_DS4_PREFIX_KEEP (2) starts at most, the least recently
      // used giving way, STRATA_DS4_PREFIX_GB (2) their bytes at most, STRATA_DS4_PREFIX_MIN (1024) the shortest start kept;
@@ -120,7 +257,7 @@ index 51e8c84..7ed6453 100644
      };
      std::vector<Prefix> prefixes;
      uint64_t prefix_clock = 0;
-@@ -805,7 +819,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -805,7 +883,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
      const uint64_t prefix_budget = (uint64_t) (std::max(0.0, env_num("STRATA_DS4_PREFIX_GB", 2)) * 1073741824.0);
      const size_t prefix_min = (size_t) std::max(1.0, env_num("STRATA_DS4_PREFIX_MIN", 1024));
      // the longest kept start the prompt begins with, past `floor` tokens and short of its last token (none: -1)
@@ -130,7 +267,7 @@ index 51e8c84..7ed6453 100644
          int best = -1;
          for (size_t i = 0; i < prefixes.size(); ++i) {
              const auto& t = prefixes[i].tokens;
-@@ -813,9 +828,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -813,9 +892,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                  (best >= 0 && t.size() <= prefixes[(size_t) best].tokens.size()))
                  continue;
              if (!std::equal(t.begin(), t.end(), prompt.begin())) continue;
@@ -142,7 +279,7 @@ index 51e8c84..7ed6453 100644
          }
          return best;
      };
-@@ -825,8 +839,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -825,8 +903,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
          const std::vector<int32_t> t = at > 0 ? std::vector<int32_t>(m.tokens().begin(), m.tokens().begin() + (long) at)
                                                : m.tokens();
          if (prefix_max <= 0 || t.size() < prefix_min) return;
@@ -156,7 +293,7 @@ index 51e8c84..7ed6453 100644
                  p.used = ++prefix_clock;
                  return;
              }
-@@ -840,6 +858,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -840,6 +922,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
          }
          if (bytes > prefix_budget) return;
          p.tokens = t;
@@ -164,7 +301,7 @@ index 51e8c84..7ed6453 100644
          p.used = ++prefix_clock;
          prefixes.push_back(std::move(p));
          uint64_t total = 0;
-@@ -887,6 +906,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -887,6 +970,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                  std::vector<int32_t> toks;
                  uint64_t bytes;
                  std::vector<int64_t> cks;
@@ -172,7 +309,7 @@ index 51e8c84..7ed6453 100644
                  fs::file_time_type t;
              };
              std::vector<Found> found;
-@@ -902,9 +922,10 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -902,9 +986,10 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                  }
                  if (!is_meta) continue;      // a .bin is judged by its .meta
                  const std::string bin = p.substr(0, p.size() - 5) + ".bin";
@@ -185,7 +322,7 @@ index 51e8c84..7ed6453 100644
                      found.push_back(std::move(fd));
                  else {
                      ++refused;
-@@ -922,7 +943,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -922,7 +1007,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
              uint64_t total = 0;
              for (auto& fd : found) {
                  total += fd.bytes;
@@ -195,7 +332,7 @@ index 51e8c84..7ed6453 100644
              }
              std::string msg = "folder " + slot_dir.string() + ": " + std::to_string(slots.size()) +
                                " conversation(s) kept from earlier runs (" + gb(total) + ")";
-@@ -1010,17 +1032,15 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1010,17 +1096,15 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
          size_t done = 0;         // the prompt's tokens in the state so far
          size_t next_pp = 0;      // (the next PP line's)
          bool continued = false;  // (the conversation goes on - its anchor stays)
@@ -216,7 +353,7 @@ index 51e8c84..7ed6453 100644
          const double t0 = now_ms();
          P.t0 = t0;
          std::vector<Pic>& pics = P.pics;
-@@ -1028,10 +1048,22 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1028,10 +1112,22 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
          {
              std::string e;
              if (geni && img_tok < 0) e = "this engine has no vision tower, so it cannot read pictures";
@@ -243,7 +380,7 @@ index 51e8c84..7ed6453 100644
              if (!e.empty()) {
                  std::printf("ERR%s %s\n", tag.c_str(), e.c_str());
                  std::printf("DONE%s 0 %zu 0.0 0.0 cancel 0 0 0 0 0\n", tag.c_str(), r.ids.size());
-@@ -1039,26 +1071,26 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1039,26 +1135,26 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                  return false;
              }
          }
@@ -282,7 +419,7 @@ index 51e8c84..7ed6453 100644
          // the conversation continues, reused in place - a conversation has to be in the model first: a fresh engine
          // (the start of a run, so every restart) holds 0 tokens, and every prompt "continues" that to token 0; taken
          // as a continuation, the take below would never run for the folder's conversations, the case they are for
-@@ -1070,27 +1102,24 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1070,27 +1166,24 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
              // CONVERSATION SLOTS: this prompt does not continue the conversation in the model - that one is set aside
              // first (another one takes the model, and its state is lost otherwise), then the kept conversation this
              // prompt does continue is taken back - if it goes further back than the checkpoints the state itself holds
@@ -313,7 +450,7 @@ index 51e8c84..7ed6453 100644
          if ((int64_t) r.ids.size() + std::max(0LL, r.max_new) > m.max_context()) {
              std::printf("ERR%s the prompt (%zu tokens) and max_new %lld are more than the context %lld\n", tag.c_str(),
                          r.ids.size(), r.max_new, (long long) m.max_context());
-@@ -1105,21 +1134,15 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1105,21 +1198,15 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
              const double te = now_ms();
              int encoded = 0;
              for (Pic& q : pics) {
@@ -338,7 +475,7 @@ index 51e8c84..7ed6453 100644
                      ok = false;
                      break;
                  }
-@@ -1140,9 +1163,9 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1140,9 +1227,9 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
              std::fflush(stdout);
              m.set_images({});
              m.reset();
@@ -349,7 +486,7 @@ index 51e8c84..7ed6453 100644
          // the restore points the request asks for (marks= / tail= / shared= / pin=N; ds4_marks.hpp picks the ones this
          // read reaches, and leaves the prompt's last token to the usual end): the read stops at each and keeps the state
          const size_t total = r.ids.size();
-@@ -1204,7 +1227,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1204,7 +1291,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
          const size_t from = P.from;
          const double t0 = P.t0;
          const size_t start = P.done;
@@ -357,7 +494,7 @@ index 51e8c84..7ed6453 100644
          std::vector<strata::ds4::MarkAt>& cuts = P.cuts;
          size_t& next_cut = P.next_cut;
          size_t& done = P.done;
-@@ -1261,11 +1283,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1261,11 +1347,8 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
              if (!inner.empty()) {
                  ok = m.feed_marks(r.ids.data() + done, (int) n, 1, 1, inner, err);
                  if (ok) next_cut = cuts.size();   // (the points the read went past: kept by it)
@@ -371,7 +508,7 @@ index 51e8c84..7ed6453 100644
              } else if (fin && last_window) {
                  ok = (n < 2 || m.feed(r.ids.data() + done, (int) n - 1, 0, err));
                  if (ok && n >= 2 && (size_t) m.fed() < n - 1) took = (size_t) m.fed();
-@@ -1298,9 +1317,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1298,9 +1381,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                  const bool sh = cuts[next_cut++].shared;
                  m.mark(sh);
                  // (a shared start read from token 0 with no stop before it: kept apart for new conversations, #607)
@@ -382,7 +519,7 @@ index 51e8c84..7ed6453 100644
              }
              if (ok && (done >= next_pp || done == total)) {
                  const double ms = now_ms() - t0;
-@@ -1321,7 +1338,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1321,7 +1402,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
              const bool back = from > 0 && m.restore((int64_t) from) && (size_t) m.pos() == from;
              if (!back) {
                  m.reset();
@@ -390,7 +527,7 @@ index 51e8c84..7ed6453 100644
              }
              std::fprintf(stderr, "ds4 serve: stopped while reading the prompt of %zu tokens, after %.0f ms%s\n",
                           total, now_ms() - t0, back ? "; the conversation before it is kept" : "");
-@@ -1336,13 +1352,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1336,13 +1416,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
              std::printf("DONE%s 0 %zu 0.0 0.0 cancel 0 0 0 0 0\n", tag.c_str(), r.ids.size());
              std::fflush(stdout);
              m.reset();
@@ -405,15 +542,18 @@ index 51e8c84..7ed6453 100644
          m.checkpoint(0);
          if (!P.continued && slot_max > 0) m.pin();   // (a new run of prompts: where it may be rendered again from)
      };
-@@ -1488,7 +1503,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1488,9 +1567,9 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                                      per_position(s_dec, s).c_str());
          if (nan_stop) {   // (its state holds the NaNs: the next request starts from nothing)
              m.reset();
 -            held.clear();
          }
          m.save_profile();
++        slot_after_request();
      }
-@@ -1518,7 +1532,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+     // ---- SEVERAL CONVERSATIONS AT ONCE (--parallel <n>: READY ... multi=<n>).  GEN lines carry rid=<id>, and every
+     // line a request causes carries it after its keyword (T <rid> <id>, PP <rid> ..., DONE <rid> ..., ERR <rid> ...);
+@@ -1518,7 +1597,6 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
          const int nseq = m.seq_count();
          std::vector<long long> seq_rid((size_t) nseq, -1);   // the request in each conversation (-1: idle)
          std::vector<uint64_t> seq_used((size_t) nseq, 0);    // (the least recently used goes first)
@@ -421,7 +561,7 @@ index 51e8c84..7ed6453 100644
          uint64_t use_clock = 0;
          std::vector<std::unique_ptr<Act>> acts;
          std::deque<std::string> waiting;   // GEN lines no conversation is free for yet
-@@ -1549,14 +1562,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1549,14 +1627,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
          std::string err;
          std::fprintf(stderr, "maya ds4 serve: %d conversations at once (--parallel): GEN needs rid=<id>; STOP <rid>\n",
                       nseq);
@@ -437,7 +577,7 @@ index 51e8c84..7ed6453 100644
          const auto penalties = [&](const Req& r) {
              m.set_penalties(r.pen_n < 0 ? INT_MAX : r.pen_n,
                              std::isfinite(r.pen_repeat) && r.pen_repeat > 0.0f ? r.pen_repeat : 1.0f,
-@@ -1817,6 +1823,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1817,6 +1888,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                  std::fflush(stdout);
                  return;
              }
@@ -450,7 +590,7 @@ index 51e8c84..7ed6453 100644
              // the conversation: the idle one the prompt reuses the most of (its whole state continued, else a
              // checkpoint it can go back to), else an empty one, else the least recently used
              int best = -1;
-@@ -1827,6 +1839,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1827,6 +1904,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
                  const auto& st = m.tokens();
                  size_t c = 0;
                  while (c < st.size() && c < r.ids.size() && st[c] == r.ids[c]) ++c;
@@ -458,20 +598,45 @@ index 51e8c84..7ed6453 100644
                  int64_t u = 0;
                  if (!st.empty() && c == st.size() && st.size() < r.ids.size()) u = (int64_t) st.size();
                  else if (c > 0) u = std::max<int64_t>(0, m.restorable((int64_t) std::min(c, r.ids.size() - 1)));
-@@ -1984,7 +1997,12 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+@@ -1929,6 +2007,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+                 read_line.erase(std::remove(read_line.begin(), read_line.end(), a.get()), read_line.end());
+                 if (a->ended) release(*a);   // (its DONE written as its prompt was read)
+                 else finish_act(*a);
++                slot_after_request();
+                 freed = true;
+             }
+             if (freed) admit_waiting();
+@@ -1983,29 +2062,7 @@ int serve(strata::ds4::Model& m, const std::string& eos_list, bool spec, float c
+     }
      // the engine ends (QUIT or the end of its input): the conversation in the model is set aside, and every one in
      // RAM is written to the folder, so the next run reads on from them
-     if (slot_max > 0) {
+-    if (slot_max > 0) {
 -        if (held.empty()) slot_put(" as the engine ended");
-+        const int bound = m.seq_bound();
-+        for (int s = 0; s < m.seq_count(); ++s) {
-+            m.seq_bind(s);
-+            slot_put(" as the engine ended");
-+        }
-+        m.seq_bind(bound);
-         size_t written = 0;
-         while (true) {   // (a write can take the folder's least recently used conversation away: the list is asked again)
-             size_t i = SIZE_MAX;
+-        size_t written = 0;
+-        while (true) {   // (a write can take the folder's least recently used conversation away: the list is asked again)
+-            size_t i = SIZE_MAX;
+-            for (size_t k = 0; k < slots.size(); ++k)
+-                if (slots[k].data) {
+-                    i = k;
+-                    break;
+-                }
+-            if (i == SIZE_MAX) break;
+-            if (slot_write_file(slots[i])) ++written;
+-            else slot_drop(i);   // (its state could not be written: there is nothing more to do at the engine's end)
+-        }
+-        if (written > 0) {
+-            int ram = 0, disk = 0;
+-            slot_count(ram, disk);
+-            char msg[256];
+-            std::snprintf(msg, sizeof msg, "wrote %zu conversation(s) to %s; %d there in all", written,
+-                          slot_dir.string().c_str(), disk);
+-            note(msg);
+-        }
+-    }
++    if (slot_max > 0) slot_flush(" as the engine ended");
+     settle_stop();   // (the idle thread must be off the cache before the profile is saved and the engine ends)
+     m.save_profile();
+     return 0;
 diff --git a/engine/src/dsv41/ds4_model.cu b/engine/src/dsv41/ds4_model.cu
 index 91835ed..40e66bd 100644
 --- a/engine/src/dsv41/ds4_model.cu

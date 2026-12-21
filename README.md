@@ -207,7 +207,7 @@ Q on the stats screen asks the server to unload. The server writes the conversat
 
 `clear-standby.bat` and `clear-standby.ps1` are a separate tool. They sit next to `Strata.bat`. Double-click the bat. It runs the script beside it, asks Windows for administrator approval, and clears the standby list: RAM Windows is holding as cache. It does not start Strata, unload the model, or delete chats. Cancelling the prompt leaves the standby list as it is. Press Enter to close the window.
 
-Saved chats are `slot-*.bin` files in `%LOCALAPPDATA%\Strata\launch\ds4-slots`. A chat still inside the running server does not appear there until a save.
+Saved chats are `slot-*.bin` files in `%LOCALAPPDATA%\Strata\launch\ds4-slots`. The patched engine writes that folder on Q and every 10 requests, and the same conversation overwrites its own file.
 
 ## Option 1 defaults
 
@@ -267,7 +267,7 @@ About 304 GB for the seven shards. The Engram table is inside that download. Cop
 `http://127.0.0.1:8081/v1/chat/completions`. Model id `deepseek-v4.1-flash`. Send the API key from your launch JSON as a Bearer token.
 
 **Does quitting the window lose the chat?**  
-Q on the stats screen saves, then unloads. Closing with Stop, or starting a second model, leaves the chat that is only in memory unsaved. With the patched engine, that save includes a chat that contains pictures.
+Q on the stats screen saves, then unloads. The patched engine also writes the folder every 10 requests, and the same conversation overwrites its own slot file. Closing with Stop, or starting a second model, leaves the chat that is only in memory unsaved. With the patched engine, that save includes a chat that contains pictures.
 
 **Where is the picture-slot engine?**  
 `image-slots` has the engine patch and the server patch. The built `strata-dsv41` 0.1.59.1 stays on this PC, under `%USERPROFILE%\strata-deepseek-uncensored\strata-dsv41-image-slots`. The next launcher start uses it when that exe is present.
