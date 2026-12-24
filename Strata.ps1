@@ -55,10 +55,61 @@ function Resolve-PackFile($packDir, $modelDir, $rel) {
     return $null
 }
 
+function Get-PackSizes($packDir, $modelDir) {
+    # Tensor bytes and file bytes. The menu prints these with the engine's GB, 1000000000 bytes.
+    $tensorFile = Join-Path $packDir 'tensors.txt'
+    $stamp = ''
+    if (Test-Path -LiteralPath $tensorFile) { $stamp = [string](Get-Item -LiteralPath $tensorFile).LastWriteTimeUtc.Ticks }
+    $key = "$packDir|$modelDir|$stamp"
+    if ($script:PackSizeKey -eq $key -and $script:PackSizes) { return $script:PackSizes }
+
+    $files = [int64]0
+    $experts = [int64]0
+    $dense = [int64]0
+    $layers = 40
+    $routed = 384
+    $ds4 = Join-Path $packDir 'ds4.txt'
+    if (Test-Path -LiteralPath $ds4) {
+        foreach ($line in [IO.File]::ReadAllLines($ds4)) {
+            if ($line.StartsWith('num_hidden_layers ')) { [void][int]::TryParse($line.Substring(18).Trim(), [ref]$layers) }
+            elseif ($line.StartsWith('n_routed_experts ')) { [void][int]::TryParse($line.Substring(17).Trim(), [ref]$routed) }
+        }
+    }
+    if (Test-Path -LiteralPath $tensorFile) {
+        foreach ($line in [IO.File]::ReadLines($tensorFile)) {
+            if ($line.StartsWith('file ')) {
+                $parts = $line.Split(' ', 3)
+                if ($parts.Length -lt 3) { continue }
+                $full = Resolve-PackFile $packDir $modelDir $parts[2].Trim()
+                if ($full) { $files += (Get-Item -LiteralPath $full).Length }
+                continue
+            }
+            if (-not $line.StartsWith('t ')) { continue }
+            $parts = $line.Split(' ')
+            if ($parts.Length -lt 6) { continue }
+            $bytes = [int64]0
+            if (-not [int64]::TryParse($parts[5], [ref]$bytes)) { continue }
+            $name = $parts[1]
+            if ($name.StartsWith('layers.') -and $name.Contains('.ffn.experts.')) { $experts += $bytes }
+            elseif ($name -notmatch 'engram|vision|aligner|image_') { $dense += $bytes }
+        }
+    }
+    $script:PackSizeKey = $key
+    $script:PackSizes = [pscustomobject]@{
+        Files = $files
+        Experts = $experts
+        Dense = $dense
+        ExpertCount = [math]::Max(1, $layers * $routed)
+    }
+    return $script:PackSizes
+}
+
 function Get-Allocation($settings) {
     $ram = [int64]0
-    $ssd = [int64]0
-    $weights = [int64]0
+    $files = [int64]0
+    $experts = [int64]0
+    $dense = [int64]0
+    $expertCount = 15360
     $pack = Read-Flag $settings.Text '--pack'
     if ($pack) {
         $packDir = $pack.Replace('\\', '\')
@@ -69,43 +120,47 @@ function Get-Allocation($settings) {
                 if ($line.StartsWith('model_dir ')) { $modelDir = $line.Substring(10).Trim(); break }
             }
         }
-        $tensorFile = Join-Path $packDir 'tensors.txt'
-        if (Test-Path -LiteralPath $tensorFile) {
-            foreach ($line in [IO.File]::ReadAllLines($tensorFile)) {
-                if (-not $line.StartsWith('file ')) { continue }
-                $parts = $line.Split(' ', 3)
-                if ($parts.Length -lt 3) { continue }
-                $rel = $parts[2].Trim()
-                $full = Resolve-PackFile $packDir $modelDir $rel
-                if (-not $full) { continue }
-                $bytes = (Get-Item -LiteralPath $full).Length
-                $name = [IO.Path]::GetFileName($full)
-                if ($name -match 'Engram|dspark') { $ssd += $bytes }
-                elseif ($name -match 'mmproj') {
-                    if ($settings.Vision -eq 'on') { $ram += $bytes } else { $ssd += $bytes }
-                }
-                else { $weights += $bytes }
-            }
-        }
+        $sizes = Get-PackSizes $packDir $modelDir
+        $files = $sizes.Files
+        $experts = $sizes.Experts
+        $dense = $sizes.Dense
+        $expertCount = $sizes.ExpertCount
     }
-    $inRam = $settings.InRam -eq 'yes'
-    if ($settings.InRam -eq 'auto') {
-        $free = [int64](Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB
-        $inRam = ($weights + 9GB) -lt $free
-    }
-    if ($inRam) { $ram += $weights } else { $ssd += $weights }
     $reserve = 600
     if ($settings.Reserve -ne 'auto') {
         [void][int]::TryParse([string]$settings.Reserve, [ref]$reserve)
     }
     $gpu = Get-GpuMib
+    $gpuBytes = [double]$gpu * 1MB
+    $reserveBytes = [double]$reserve * 1MB
+    # The last start on this card kept the dense weights, about 1 GB of caches, and about 3 GB of other CUDA buffers.
+    # What the reserve leaves after that holds the hot experts. The rest are the CPU lane.
+    $cacheBytes = 0.97e9
+    $otherBytes = 3.0e9
+    $vramExpertBytes = [math]::Max(0.0, $gpuBytes - $reserveBytes - [double]$dense - $cacheBytes - $otherBytes)
+    $asked = 0
+    if ($settings.VramExperts -and $settings.VramExperts -ne 'auto' -and [int]::TryParse([string]$settings.VramExperts, [ref]$asked) -and $asked -ge 0) {
+        $vramExpertBytes = [double]$experts * [math]::Min($asked, $expertCount) / $expertCount
+    }
+    if ($vramExpertBytes -gt $experts) { $vramExpertBytes = [double]$experts }
+    $cpuBytes = [int64][math]::Max(0.0, [double]$experts - $vramExpertBytes)
+
+    $inRam = $settings.InRam -eq 'yes'
+    if ($settings.InRam -eq 'auto') {
+        $free = [int64](Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory * 1KB
+        $held = [int64]0
+        Get-Process strata-dsv41 -ErrorAction SilentlyContinue | ForEach-Object { $held += $_.WorkingSet64 }
+        $inRam = ($cpuBytes + 9e9) -le ($free + $held)
+    }
+    if ($inRam) { $ram = $cpuBytes }
+
+    $totalGb = [int][math]::Round($files / 1e9)
+    $ramGb = [int][math]::Round($ram / 1e9)
     $vramMib = [math]::Max(0, $gpu - $reserve)
-    $ramGb = [int][math]::Round($ram / 1GB)
-    $ssdGb = [int][math]::Round($ssd / 1GB)
     [pscustomobject]@{
-        Total = $ramGb + $ssdGb
+        Total = $totalGb
         Ram = $ramGb
-        Ssd = $ssdGb
+        Ssd = [math]::Max(0, $totalGb - $ramGb)
         Vram = [int][math]::Round($vramMib / 1024)
         Card = [int][math]::Round($gpu / 1024)
     }

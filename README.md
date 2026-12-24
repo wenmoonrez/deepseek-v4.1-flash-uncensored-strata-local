@@ -192,7 +192,7 @@ The override applies to every OpenAI-style model in that Cursor profile. Turn **
 
 ## The menu
 
-The first screen lists the model and the split it will use: RAM, SSD, and VRAM left after the reserve.
+The first screen lists the model and the split it will use. RAM is the experts copied into memory, counted the same way as the engine log. On this PC that is about 182 GB. SSD is the rest of the files. VRAM is the card left after the reserve.
 
 | Key | What it does |
 | --- | --- |
