@@ -531,6 +531,8 @@ function Save-Settings($model, $settings) {
     $text = Set-EnvString $text 'DS4_COPY_PIN' $(if ($settings.ArenaPin -eq 'off') { '0' } else { '1' })
     $text = Set-EnvNum $text 'STRATA_DS4_SLOT_GB' $settings.CacheGb
     $text = Set-EnvNum $text 'STRATA_DS4_SLOT_CAP' $settings.CacheRam
+    $text = Set-EnvNum $text 'STRATA_DS4_SLOT_KEEP' '1'
+    $text = Set-EnvString $text 'STRATA_DS4_SLOT_DIR' ($SlotDir.Replace('\', '\\'))
     $text = Set-Arg $text '--gpus' $settings.Gpus
     $text = Set-Arg $text '--tp' $settings.Tp
     $text = Set-Arg $text '--vram-experts' $settings.VramExperts
@@ -867,6 +869,8 @@ function Use-ImageSlotEngine([string]$configPath) {
         $escaped = $exe.Replace('\', '\\')
         $updated = [regex]::Replace($updated, '("exe"\s*:\s*")[^"]*(")', ('${1}' + $escaped + '${2}'), 1)
     }
+    $updated = Set-EnvNum $updated 'STRATA_DS4_SLOT_KEEP' '1'
+    $updated = Set-EnvString $updated 'STRATA_DS4_SLOT_DIR' ($SlotDir.Replace('\', '\\'))
     if ($updated -eq $text) { return }
     $utf8 = New-Object System.Text.UTF8Encoding $false
     [IO.File]::WriteAllText($configPath, $updated, $utf8)

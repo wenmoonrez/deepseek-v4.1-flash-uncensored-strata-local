@@ -38,7 +38,7 @@ This launcher's menu row is the uncensored Q2_K-Fast pack. The launch is the Str
 
 ## Terminal
 
-`Strata.bat` is the way to run this pack. It writes `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and starts `python -m serve.server` from `%LOCALAPPDATA%\Strata\terminal\current`. This copy uses Strata terminal 0.2.42, build 0.1.94, and `strata-dsv41` 0.1.94. The server listens on `0.0.0.0:8081`. The model id is `deepseek-v4.1-flash`. Saved chats are `slot-*.bin` in `launch\ds4-slots`. The launcher points that launch file at the 0.1.94 DeepSeek engine. Before the start it applies `max-effort`, so the terminal accepts `reasoning_effort` `max`.
+`Strata.bat` is the way to run this pack. It writes `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and starts `python -m serve.server` from `%LOCALAPPDATA%\Strata\terminal\current`. This copy uses Strata terminal 0.2.42, build 0.1.94, and `strata-dsv41` 0.1.94. The server listens on `0.0.0.0:8081`. The model id is `deepseek-v4.1-flash`. The launcher turns conversation saving on and points the engine at `launch\ds4-slots`. Saved chats are `slot-*.bin` in that folder. The launcher also points the launch file at the 0.1.94 DeepSeek engine. Before the start it applies `max-effort`, so the terminal accepts `reasoning_effort` `max`.
 
 ```text
 %LOCALAPPDATA%\Strata\terminal\current\          junction to terminal\0.1.94
@@ -308,7 +308,7 @@ Q on the stats screen asks the server to unload. The server writes the conversat
 
 `clear-standby.bat` and `clear-standby.ps1` are a separate tool. They sit next to `Strata.bat`. Double-click the bat. It runs the script beside it, asks Windows for administrator approval, and clears the standby list: RAM Windows is holding as cache. It does not start Strata, unload the model, or delete chats. Cancelling the prompt leaves the standby list as it is. Press Enter to close the window.
 
-Saved chats are `slot-*.bin` files in `%LOCALAPPDATA%\Strata\launch\ds4-slots`. Q writes that folder, and the same conversation overwrites its own file.
+Saved chats are `slot-*.bin` files in `%LOCALAPPDATA%\Strata\launch\ds4-slots`. The launcher sets `STRATA_DS4_SLOT_KEEP` to `1` and `STRATA_DS4_SLOT_DIR` to that folder, so the engine creates it on start. A chat is written there when another request takes the model, and when the engine stops cleanly. Q writes that folder, and the same conversation overwrites its own file.
 
 ## Defaults
 
@@ -349,7 +349,7 @@ For a local DeepSeek V4.1 Flash box, these are the ones that change fit and spee
 - **CPU threads and experts per word.** This model picks 6 experts per token. The menu can ask for fewer. Threads are the CPU cores that compute the experts the GPU does not hold.
 - **Vision.** On or off, and whether the picture tower stays in RAM or on the GPU.
 - **DSpark.** The 8.5 GB drafter, `DeepSeek-V4.1-Flash-1214-DSpark.gguf`. This launch does not include that file. The saved launch has no `--dspark` flag, so the engine leaves the drafter unloaded. Confidence stays at 0.65 for when it is turned on.
-- **Conversation folder and chats in RAM.** How much disk the saved chats may use.
+- **Conversation folder and chats in RAM.** How much disk the saved chats may use. Saving stays on. The folder is `%LOCALAPPDATA%\Strata\launch\ds4-slots`.
 - **Reasoning effort, thinking budget, output cap.** Used when the request does not set them. Names this pack reads are `low` (50), `high` (75), and `max` (100).
 - **Idle unload.** Minutes with no request before the model unloads, or off.
 - **Sampling.** Temperature, top p, min p, top k, penalties, seed, stop text.
