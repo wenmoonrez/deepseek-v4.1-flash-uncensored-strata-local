@@ -176,15 +176,113 @@ A newly published OpenRouter model starts visible. Removing the OpenRouter provi
 
 Claude Code calls the Anthropic endpoint on this same server. The base URL stops at the port. Claude Code adds `/v1/messages` itself.
 
-Set these in `%USERPROFILE%\.claude\settings.json` and in the VS Code setting `claudeCode.environmentVariables`:
+Put this in `%APPDATA%\Code\User\settings.json`. Replace `YOUR_API_KEY` with the `api_key` from the launch JSON. The key is not published here.
 
-| Setting | Value |
-| --- | --- |
-| `ANTHROPIC_BASE_URL` | `http://127.0.0.1:8081` |
-| `ANTHROPIC_AUTH_TOKEN` | The same key as `api_key` in the launch JSON |
-| `ANTHROPIC_MODEL` | `strata`, or `deepseek-v4.1-flash` |
+```json
+{
+    "explorer.confirmDragAndDrop": false,
+    "chat.tools.terminal.autoApprove": {
+        "git stash": true,
+        "git checkout": true
+    },
+    "chat.editing.autoAcceptDelay": 10,
+    "chat.editor.localAgent.enabled": true,
+    "chat.defaultToCopilotHarness": false,
+    "chat.editor.preferCopilotHarness": false,
+    "chat.agent.maxRequests": 50000,
+    "chat.tools.urls.autoApprove": {
+        "https://code.visualstudio.com": true,
+        "https://github.com/microsoft/vscode/wiki/*": true,
+        "https://github.com": {
+            "approveRequest": false,
+            "approveResponse": true
+        }
+    },
+    "chat.viewSessions.orientation": "stacked",
+    "claudeCode.newLook": true,
+    "claudeCode.hideOnboarding": true,
+    "claudeCode.disableLoginPrompt": true,
+    "claudeCode.allowDangerouslySkipPermissions": true,
+    "claudeCode.initialPermissionMode": "bypassPermissions",
+    "claudeCode.environmentVariables": [
+        {
+            "name": "ANTHROPIC_BASE_URL",
+            "value": "http://127.0.0.1:8081"
+        },
+        {
+            "name": "ANTHROPIC_AUTH_TOKEN",
+            "value": "YOUR_API_KEY"
+        },
+        {
+            "name": "ANTHROPIC_MODEL",
+            "value": "strata"
+        },
+        {
+            "name": "ANTHROPIC_SMALL_FAST_MODEL",
+            "value": "strata"
+        },
+        {
+            "name": "ANTHROPIC_DEFAULT_SONNET_MODEL",
+            "value": "strata"
+        },
+        {
+            "name": "ANTHROPIC_DEFAULT_OPUS_MODEL",
+            "value": "strata"
+        },
+        {
+            "name": "ANTHROPIC_DEFAULT_HAIKU_MODEL",
+            "value": "strata"
+        },
+        {
+            "name": "CLAUDE_CODE_MAX_CONTEXT_TOKENS",
+            "value": "1048576"
+        },
+        {
+            "name": "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
+            "value": "65536"
+        },
+        {
+            "name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
+            "value": "1"
+        }
+    ]
+}
+```
 
-This launcher listens on 8081. The Strata GUI run config in `gui` says port 8080. Point Claude Code at the port the running server is using. Reload the VS Code window after the URL or the token changes. The key is not published here.
+Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
+
+```json
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8081",
+    "ANTHROPIC_AUTH_TOKEN": "YOUR_API_KEY",
+    "ANTHROPIC_MODEL": "strata",
+    "ANTHROPIC_SMALL_FAST_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "strata",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "DISABLE_TELEMETRY": "1",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1048576",
+    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "65536"
+  },
+  "modelSettings": {
+    "claude-opus-5-6": {
+      "effortLevel": "xhigh"
+    },
+    "strata": {
+      "effortLevel": "max"
+    }
+  },
+  "model": "opus",
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  }
+}
+```
+
+This launcher listens on 8081. The Strata GUI run config in `gui` says port 8080. Point Claude Code at the port the running server is using. Reload the VS Code window after the URL or the token changes.
 
 ## Cursor
 
