@@ -198,6 +198,14 @@ Put this in `%APPDATA%\Code\User\settings.json`. Replace `YOUR_API_KEY` with the
             "value": "strata"
         },
         {
+            "name": "ANTHROPIC_DEFAULT_FABLE_MODEL",
+            "value": "strata"
+        },
+        {
+            "name": "CLAUDE_CODE_SUBAGENT_MODEL",
+            "value": "strata"
+        },
+        {
             "name": "CLAUDE_CODE_MAX_CONTEXT_TOKENS",
             "value": "1048576"
         },
@@ -229,6 +237,8 @@ Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
     "ANTHROPIC_DEFAULT_SONNET_MODEL": "strata",
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "strata",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL": "strata",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "strata",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "DISABLE_AUTOUPDATER": "1",
     "DISABLE_TELEMETRY": "1",
@@ -252,6 +262,8 @@ Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
 ```
 
 `CLAUDE_CODE_EFFORT_LEVEL` set to `max` is what keeps max effort as the default. Claude Code does not keep `max` from `effortLevel` or from `modelSettings`. Those keys accept `low`, `medium`, `high`, and `xhigh`.
+
+`ANTHROPIC_DEFAULT_FABLE_MODEL` is the model Claude Code uses for the `fable` alias. `CLAUDE_CODE_SUBAGENT_MODEL` is the default model for subagents that were not given a model another way. Both are `strata`, the same as Sonnet, Opus, and Haiku.
 
 This launcher listens on 8081. Point Claude Code at that port. Reload the VS Code window after the URL or the token changes.
 
