@@ -244,6 +244,10 @@ Put this in `%APPDATA%\Code\User\settings.json`. Replace `YOUR_API_KEY` with the
         {
             "name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
             "value": "1"
+        },
+        {
+            "name": "CLAUDE_CODE_EFFORT_LEVEL",
+            "value": "max"
         }
     ]
 }
@@ -265,7 +269,8 @@ Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
     "DISABLE_AUTOUPDATER": "1",
     "DISABLE_TELEMETRY": "1",
     "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1048576",
-    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "65536"
+    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "65536",
+    "CLAUDE_CODE_EFFORT_LEVEL": "max"
   },
   "modelSettings": {
     "claude-opus-5-6": {
@@ -281,6 +286,8 @@ Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
   }
 }
 ```
+
+`CLAUDE_CODE_EFFORT_LEVEL` set to `max` is what keeps max effort as the default. Claude Code does not keep `max` from `effortLevel` or from `modelSettings`. Those keys accept `low`, `medium`, `high`, and `xhigh`.
 
 This launcher listens on 8081. The Strata GUI run config in `gui` says port 8080. Point Claude Code at the port the running server is using. Reload the VS Code window after the URL or the token changes.
 
