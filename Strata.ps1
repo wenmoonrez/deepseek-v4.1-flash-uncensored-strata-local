@@ -490,7 +490,6 @@ function Get-Settings([string]$path) {
         DSparkBlock = $(Flag-OrAuto $text '--dspark-block')
         DSparkDepth = $(Flag-OrAuto $text '--dspark-depth')
         VisionHome = $(if (Test-Bare $text '--vision-resident') { 'GPU' } else { 'RAM' })
-        VisionLazy = $(if (Test-Bare $text '--vision-lazy') { 'on' } else { 'off' })
         Temperature = $(if (Read-Sampling $text 'temperature') { Read-Sampling $text 'temperature' } else { '1.0' })
         TopP = $(if (Read-Sampling $text 'top_p') { Read-Sampling $text 'top_p' } else { '1.0' })
         MinP = $(if (Read-Sampling $text 'min_p') { Read-Sampling $text 'min_p' } else { '0' })
@@ -546,7 +545,8 @@ function Save-Settings($model, $settings) {
     $text = Set-Arg $text '--dspark-block' $settings.DSparkBlock
     $text = Set-Arg $text '--dspark-depth' $settings.DSparkDepth
     $text = Set-Switch $text '--vision-resident' ($settings.VisionHome -eq 'GPU')
-    $text = Set-Switch $text '--vision-lazy' ($settings.VisionLazy -eq 'on')
+    $text = Remove-Flag $text '--eos'
+    $text = Remove-Bare $text '--vision-lazy'
     $text = Set-Arg $text '--temperature' 'auto'
     $text = Set-Arg $text '--seed' 'auto'
     $text = Set-Sampling $text 'temperature' $settings.Temperature
@@ -568,7 +568,7 @@ function Save-Settings($model, $settings) {
     $text = Set-JsonInt $text 'max_tokens' $settings.MaxTokens
     $text = Drop-LaunchSet $text @(
         '--max-context', '--cpu-threads', '--reserve-mib', '--experts', '--mmap-experts',
-        '--vision', '--vision-lazy', '--prefill-chunk', '--parallel', '--threads',
+        '--vision', '--prefill-chunk', '--parallel', '--threads',
         '--dspark', '--dspark-conf', '--gpus', '--tp', '--vram-experts', '--ssd-cache',
         '--ssd-policy', '--expert-profile', '--dspark-block', '--dspark-depth',
         '--temperature', '--seed', '--layer-split', '--window'
@@ -828,11 +828,14 @@ function Clear-StandbyCache {
 }
 
 function Use-ImageSlotEngine([string]$configPath) {
-    $exe = Join-Path $env:USERPROFILE 'strata-deepseek-uncensored\strata-dsv41-image-slots\engine-dsv41\0.1.59.1-windows-x86_64-cuda-cuda13-src\strata-dsv41.exe'
-    if (-not (Test-Path -LiteralPath $exe)) { return }
+    $exe = Join-Path $env:LOCALAPPDATA 'Strata\components\shapes\dsv41\engine\0.1.94-windows-x86_64-cuda-cuda13\strata-dsv41.exe'
     $text = [IO.File]::ReadAllText($configPath)
-    $escaped = $exe.Replace('\', '\\')
-    $updated = [regex]::Replace($text, '("exe"\s*:\s*")[^"]*(")', ('${1}' + $escaped + '${2}'), 1)
+    $updated = Remove-Flag $text '--eos'
+    $updated = Remove-Bare $updated '--vision-lazy'
+    if (Test-Path -LiteralPath $exe) {
+        $escaped = $exe.Replace('\', '\\')
+        $updated = [regex]::Replace($updated, '("exe"\s*:\s*")[^"]*(")', ('${1}' + $escaped + '${2}'), 1)
+    }
     if ($updated -eq $text) { return }
     $utf8 = New-Object System.Text.UTF8Encoding $false
     [IO.File]::WriteAllText($configPath, $updated, $utf8)
@@ -1036,49 +1039,48 @@ function Edit-Model($model) {
         Write-Host ''
         Show-Item 6 'Vision' $settings.Vision
         Show-Item 7 'Vision home' $settings.VisionHome
-        Show-Item 8 'Vision lazy' $settings.VisionLazy
         Write-Host ''
-        Show-Item 9 'DSpark' $settings.DSpark
-        Show-Item 10 'DSpark confidence' $settings.DSparkConf
-        Show-Item 11 'DSpark block' $settings.DSparkBlock
-        Show-Item 12 'DSpark depth' $settings.DSparkDepth
+        Show-Item 8 'DSpark' $settings.DSpark
+        Show-Item 9 'DSpark confidence' $settings.DSparkConf
+        Show-Item 10 'DSpark block' $settings.DSparkBlock
+        Show-Item 11 'DSpark depth' $settings.DSparkDepth
         Write-Host ''
-        Show-Item 13 'Parallel requests' $settings.Parallel
-        Show-Item 14 'Long prompts' $settings.PromptThreads
-        Show-Item 15 'Prompt chunk' $settings.PrefillChunk
+        Show-Item 12 'Parallel requests' $settings.Parallel
+        Show-Item 13 'Long prompts' $settings.PromptThreads
+        Show-Item 14 'Prompt chunk' $settings.PrefillChunk
         Write-Host ''
-        Show-Item 16 'GPUs' $settings.Gpus
-        Show-Item 17 'Tensor parallel' $settings.Tp
-        Show-Item 18 'VRAM experts' $settings.VramExperts
-        Show-Item 19 'SSD cache' $(if ($settings.SsdCache -eq 'auto') { 'auto' } else { "$($settings.SsdCache) GB" })
-        Show-Item 20 'SSD policy' $settings.SsdPolicy
-        Show-Item 21 'Expert cache' $settings.ExpertCache
-        Show-Item 22 'Expert profile' $settings.ExpertProfile
-        Show-Item 23 'Profile readonly' $settings.ProfileReadonly
+        Show-Item 15 'GPUs' $settings.Gpus
+        Show-Item 16 'Tensor parallel' $settings.Tp
+        Show-Item 17 'VRAM experts' $settings.VramExperts
+        Show-Item 18 'SSD cache' $(if ($settings.SsdCache -eq 'auto') { 'auto' } else { "$($settings.SsdCache) GB" })
+        Show-Item 19 'SSD policy' $settings.SsdPolicy
+        Show-Item 20 'Expert cache' $settings.ExpertCache
+        Show-Item 21 'Expert profile' $settings.ExpertProfile
+        Show-Item 22 'Profile readonly' $settings.ProfileReadonly
         Write-Host ''
-        Show-Item 24 'Conversation cache' "$($settings.CacheGb) GB"
-        Show-Item 25 'Chats in RAM' $settings.CacheRam
+        Show-Item 23 'Conversation cache' "$($settings.CacheGb) GB"
+        Show-Item 24 'Chats in RAM' $settings.CacheRam
         Write-Host ''
-        Show-Item 26 'Temperature' $settings.Temperature
-        Show-Item 27 'Seed' $settings.Seed
-        Show-Item 28 'Layer split' $settings.LayerSplit
-        Show-Item 29 'Window' $settings.Window
-        Show-Item 30 'Verbose' $settings.Verbose
+        Show-Item 25 'Temperature' $settings.Temperature
+        Show-Item 26 'Seed' $settings.Seed
+        Show-Item 27 'Layer split' $settings.LayerSplit
+        Show-Item 28 'Window' $settings.Window
+        Show-Item 29 'Verbose' $settings.Verbose
         Write-Host ''
-        Show-Item 31 'Thinking budget' $settings.ReasoningBudget
-        Show-Item 32 'Output tokens' $settings.MaxTokens
+        Show-Item 30 'Thinking budget' $settings.ReasoningBudget
+        Show-Item 31 'Output tokens' $settings.MaxTokens
         Write-Host ''
-        Show-Item 33 'Top P' $settings.TopP
-        Show-Item 34 'Min P' $settings.MinP
-        Show-Item 35 'Top K' $settings.TopK
-        Show-Item 36 'Frequency penalty' $settings.FrequencyPenalty
-        Show-Item 37 'Presence penalty' $settings.PresencePenalty
-        Show-Item 38 'Repetition penalty' $settings.RepetitionPenalty
-        Show-Item 39 'Reasoning effort' $settings.ReasoningEffort
-        Show-Item 40 'Stop' $settings.Stop
-        Show-Item 41 'Arena pin' $settings.ArenaPin
+        Show-Item 32 'Top P' $settings.TopP
+        Show-Item 33 'Min P' $settings.MinP
+        Show-Item 34 'Top K' $settings.TopK
+        Show-Item 35 'Frequency penalty' $settings.FrequencyPenalty
+        Show-Item 36 'Presence penalty' $settings.PresencePenalty
+        Show-Item 37 'Repetition penalty' $settings.RepetitionPenalty
+        Show-Item 38 'Reasoning effort' $settings.ReasoningEffort
+        Show-Item 39 'Stop' $settings.Stop
+        Show-Item 40 'Arena pin' $settings.ArenaPin
         $idleText = $(if ($settings.IdleMinutes -eq 'off') { 'off' } else { "$($settings.IdleMinutes) min" })
-        Show-Item 42 'Unload when idle' $idleText
+        Show-Item 41 'Unload when idle' $idleText
         Write-Host ''
         Write-Host 'S  Start with these settings'
         Write-Host 'B  Back'
@@ -1140,33 +1142,27 @@ function Edit-Model($model) {
                 )
             }
             '8' {
-                $settings.VisionLazy = Choose-Value -Title 'Vision lazy' -Current $settings.VisionLazy -About 'When the picture tower is loaded. On waits for the first picture. Off loads it with the model.' -Options @(
-                    @{ Value = 'on'; Label = 'on'; Note = 'The default. Load the tower on the first picture.' },
-                    @{ Value = 'off'; Label = 'off'; Note = 'Load the tower at startup.' }
-                )
-            }
-            '9' {
                 $settings.DSpark = Choose-Value -Title 'DSpark' -Current $settings.DSpark -About 'A drafter that guesses the next words. On this model the engine leaves it unloaded, because the routed experts are far larger than the GPU and the extra checks do not pay.' -Options @(
                     @{ Value = 'auto'; Label = 'auto'; Note = 'The default. Load it only when the engine expects a gain. On this PC that leaves it unloaded.' },
                     @{ Value = 'on'; Label = 'on'; Note = 'Load it even when the engine would skip it.' },
                     @{ Value = 'none'; Label = 'none'; Note = 'Do not load it.' }
                 )
             }
-            '10' { $settings.DSparkConf = Choose-Value -Title 'DSpark confidence' -Current $settings.DSparkConf -Extra decimal -About 'How sure a DSpark guess must be before it is kept. 0 accepts more guesses. 1 keeps only a sure guess.' -Options @(
+            '9' { $settings.DSparkConf = Choose-Value -Title 'DSpark confidence' -Current $settings.DSparkConf -Extra decimal -About 'How sure a DSpark guess must be before it is kept. 0 accepts more guesses. 1 keeps only a sure guess.' -Options @(
                     @{ Value = '0.65'; Label = '0.65'; Note = 'The default.' },
                     @{ Value = '0.5'; Label = '0.5' },
                     @{ Value = '0.8'; Label = '0.8' },
                     @{ Value = '1'; Label = '1' }
                 ) }
-            '11' { $settings.DSparkBlock = Choose-Value -Title 'DSpark block' -Current $settings.DSparkBlock -Extra number -About 'The most words DSpark guesses in one round. auto leaves the engine value.' -Options @(
+            '10' { $settings.DSparkBlock = Choose-Value -Title 'DSpark block' -Current $settings.DSparkBlock -Extra number -About 'The most words DSpark guesses in one round. auto leaves the engine value.' -Options @(
                     @{ Value = 'auto'; Label = 'auto' },
                     @{ Value = '5'; Label = '5' }
                 ) }
-            '12' { $settings.DSparkDepth = Choose-Value -Title 'DSpark depth' -Current $settings.DSparkDepth -Extra number -About 'How deep a DSpark guess runs. auto leaves the engine value.' -Options @(
+            '11' { $settings.DSparkDepth = Choose-Value -Title 'DSpark depth' -Current $settings.DSparkDepth -Extra number -About 'How deep a DSpark guess runs. auto leaves the engine value.' -Options @(
                     @{ Value = 'auto'; Label = 'auto' },
                     @{ Value = '1'; Label = '1' }
                 ) }
-            '13' {
+            '12' {
                 $picked = Choose-Value -Title 'Parallel requests' -Current $settings.Parallel -About 'How many conversations run at once. Each one needs its own buffers on the GPU, taken from the room the experts would use. The engine accepts 2 to 8. 1 leaves the flag out, and the engine runs one conversation.' -Options @(
                     @{ Value = '1'; Label = '1'; Note = 'The default. One conversation. The flag is left out.' },
                     @{ Value = '2'; Label = '2' },
@@ -1181,13 +1177,13 @@ function Edit-Model($model) {
                 if ([int]$picked -lt 1) { $picked = '1' }
                 $settings.Parallel = $picked
             }
-            '14' {
+            '13' {
                 $settings.PromptThreads = Choose-Value -Title 'Long prompts' -Current $settings.PromptThreads -About 'Reads a long prompt layer by layer on all CPU threads. Off is the saved value.' -Options @(
                     @{ Value = 'off'; Label = 'off'; Note = 'The default.' },
                     @{ Value = 'on'; Label = 'on' }
                 )
             }
-            '15' {
+            '14' {
                 $settings.PrefillChunk = Choose-Value -Title 'Prompt chunk' -Current $settings.PrefillChunk -Extra number -NumberMin 1 -About 'How many prompt tokens the GPU reads in one pass. 4096 is the default. The context window stays 1048576 either way. The engine was checked at 1024, 2048, 4096, 8192, and 16384, with no quality change. N types any whole number. 32768 is the size a unified-memory PC with a 96 GB pool uses. On this 16 GB card that chunk takes the VRAM the experts would use.' -Options @(
                     @{ Value = '1024'; Label = '1024'; Note = 'The size the discrete-card rule was calibrated on. Uses the least prompt VRAM.' },
                     @{ Value = '2048'; Label = '2048' },
@@ -1201,26 +1197,26 @@ function Edit-Model($model) {
                     @{ Value = 'auto'; Label = 'auto'; Note = 'The reserve decides. 1625 MiB stays at 4096. 600 MiB moves to 16384.' }
                 )
             }
-            '16' { $settings.Gpus = Choose-Value -Title 'GPUs' -Current $settings.Gpus -Extra text -About 'Which graphics cards to use. This PC has one card, so auto is card 0. A list such as 0,1 is for more than one card.' -Options @(
+            '15' { $settings.Gpus = Choose-Value -Title 'GPUs' -Current $settings.Gpus -Extra text -About 'Which graphics cards to use. This PC has one card, so auto is card 0. A list such as 0,1 is for more than one card.' -Options @(
                     @{ Value = 'auto'; Label = 'auto'; Note = 'The default. The engine uses the card it was given.' },
                     @{ Value = '0'; Label = '0'; Note = 'The first card only.' },
                     @{ Value = '0,1'; Label = '0,1'; Note = 'The first two cards.' }
                 ) }
-            '17' { $settings.Tp = Choose-Value -Title 'Tensor parallel' -Current $settings.Tp -Extra number -NumberMin 1 -About 'Split each layer across this many cards. auto is one card. It needs a matching GPU list.' -Options @(
+            '16' { $settings.Tp = Choose-Value -Title 'Tensor parallel' -Current $settings.Tp -Extra number -NumberMin 1 -About 'Split each layer across this many cards. auto is one card. It needs a matching GPU list.' -Options @(
                     @{ Value = 'auto'; Label = 'auto' },
                     @{ Value = '1'; Label = '1' },
                     @{ Value = '2'; Label = '2' }
                 ) }
-            '18' { $settings.VramExperts = Choose-Value -Title 'VRAM experts' -Current $settings.VramExperts -Extra number -About 'How many routed experts to keep on the GPU. There are 15360. auto lets the engine fill whatever room is left after the weights, the prompt chunk, and the reserve. The last auto start kept 520.' -Options @(
+            '17' { $settings.VramExperts = Choose-Value -Title 'VRAM experts' -Current $settings.VramExperts -Extra number -About 'How many routed experts to keep on the GPU. There are 15360. auto lets the engine fill whatever room is left after the weights, the prompt chunk, and the reserve. The last auto start kept 520.' -Options @(
                     @{ Value = 'auto'; Label = 'auto'; Note = 'The default. The engine chooses from the free VRAM.' },
                     @{ Value = '520'; Label = '520'; Note = 'What the last auto start kept.' }
                 ) }
-            '19' { $settings.SsdCache = Choose-Value -Title 'SSD cache' -Current $settings.SsdCache -Extra number -About 'RAM kept for the hottest experts when they do not all fit, so they are not read from the SSD again. auto sizes it from free RAM. This PC has 256 GB, and the experts already use about 180 GB, so a 300 GB store is larger than the free RAM.' -Options @(
+            '18' { $settings.SsdCache = Choose-Value -Title 'SSD cache' -Current $settings.SsdCache -Extra number -About 'RAM kept for the hottest experts when they do not all fit, so they are not read from the SSD again. auto sizes it from free RAM. This PC has 256 GB, and the experts already use about 180 GB, so a 300 GB store is larger than the free RAM.' -Options @(
                     @{ Value = 'auto'; Label = 'auto'; Note = 'The default. The engine sizes the store from free RAM.' },
                     @{ Value = '64'; Label = '64 GB' },
                     @{ Value = '180'; Label = '180 GB'; Note = 'About the size of the experts already copied into RAM.' }
                 ) }
-            '20' {
+            '19' {
                 $settings.SsdPolicy = Choose-Value -Title 'SSD policy' -Current $settings.SsdPolicy -About 'Which experts the RAM store drops when it is full. auto leaves the engine policy. This only matters when the SSD cache is in use.' -Options @(
                     @{ Value = 'auto'; Label = 'auto' },
                     @{ Value = 'lru'; Label = 'lru'; Note = 'Drop the expert that was used longest ago.' },
@@ -1228,27 +1224,27 @@ function Edit-Model($model) {
                     @{ Value = 'lfulru'; Label = 'lfulru'; Note = 'Drop by least use, then by age.' }
                 )
             }
-            '21' {
+            '20' {
                 $settings.ExpertCache = Choose-Value -Title 'Expert cache' -Current $settings.ExpertCache -About 'The hot-expert cache on the GPU. Off sends --no-expert-cache and stops keeping those experts on the card.' -Options @(
                     @{ Value = 'off'; Label = 'off'; Note = 'The default. Sends --no-expert-cache.' },
                     @{ Value = 'on'; Label = 'on' }
                 )
             }
-            '22' { $settings.ExpertProfile = Choose-Value -Title 'Expert profile' -Current $settings.ExpertProfile -Extra text -About 'A file that says which experts are used most, so those are kept first. auto uses the pack''s own profile. none uses no profile. T types a file path.' -Options @(
+            '21' { $settings.ExpertProfile = Choose-Value -Title 'Expert profile' -Current $settings.ExpertProfile -Extra text -About 'A file that says which experts are used most, so those are kept first. auto uses the pack''s own profile. none uses no profile. T types a file path.' -Options @(
                     @{ Value = 'auto'; Label = 'auto' },
                     @{ Value = 'none'; Label = 'none' }
                 ) }
-            '23' {
+            '22' {
                 $settings.ProfileReadonly = Choose-Value -Title 'Profile readonly' -Current $settings.ProfileReadonly -About 'On stops the engine from updating the expert profile while it serves.' -Options @(
                     @{ Value = 'off'; Label = 'off' },
                     @{ Value = 'on'; Label = 'on' }
                 )
             }
-            '24' { $settings.CacheGb = Choose-Value -Title 'Conversation cache' -Current $settings.CacheGb -Extra number -NumberMin 1 -About 'Disk space for saved conversations in the ds4-slots folder. A saved chat is the compressed state, so a follow-up reads only the new tokens. The folder is shared by this model and survives a restart of the same model.' -Options @(
+            '23' { $settings.CacheGb = Choose-Value -Title 'Conversation cache' -Current $settings.CacheGb -Extra number -NumberMin 1 -About 'Disk space for saved conversations in the ds4-slots folder. A saved chat is the compressed state, so a follow-up reads only the new tokens. The folder is shared by this model and survives a restart of the same model.' -Options @(
                     @{ Value = '16'; Label = '16 GB'; Note = 'The default.' },
                     @{ Value = '32'; Label = '32 GB' }
                 ) }
-            '25' { $settings.CacheRam = Choose-Value -Title 'Chats in RAM' -Current $settings.CacheRam -Extra number -NumberMin 1 -About 'How many saved conversations stay in RAM. The rest stay in the disk folder. This does not move the live context window. That window stays on the GPU. Four long chats are a few GB. 1 keeps a single saved chat in RAM.' -Options @(
+            '24' { $settings.CacheRam = Choose-Value -Title 'Chats in RAM' -Current $settings.CacheRam -Extra number -NumberMin 1 -About 'How many saved conversations stay in RAM. The rest stay in the disk folder. This does not move the live context window. That window stays on the GPU. Four long chats are a few GB. 1 keeps a single saved chat in RAM.' -Options @(
                     @{ Value = '1'; Label = '1'; Note = 'One saved chat stays in RAM.' },
                     @{ Value = '2'; Label = '2'; Note = 'The default.' },
                     @{ Value = '3'; Label = '3' },
@@ -1256,32 +1252,32 @@ function Edit-Model($model) {
                     @{ Value = '8'; Label = '8' },
                     @{ Value = '16'; Label = '16' }
                 ) }
-            '26' { $settings.Temperature = Choose-Value -Title 'Temperature' -Current $settings.Temperature -Extra float -FloatMin 0 -FloatMax 2 -About 'How varied a reply is when the request does not send temperature. 1.0 is the OpenRouter value. 0 always picks the most likely word. A request that sends its own temperature wins. The next start uses the new value.' -Options @(
+            '25' { $settings.Temperature = Choose-Value -Title 'Temperature' -Current $settings.Temperature -Extra float -FloatMin 0 -FloatMax 2 -About 'How varied a reply is when the request does not send temperature. 1.0 is the OpenRouter value. 0 always picks the most likely word. A request that sends its own temperature wins. The next start uses the new value.' -Options @(
                     @{ Value = '1.0'; Label = '1.0'; Note = 'OpenRouter''s value.' },
                     @{ Value = '0.8'; Label = '0.8'; Note = 'The previous value.' },
                     @{ Value = '0'; Label = '0'; Note = 'Always the most likely word.' }
                 ) }
-            '27' {
+            '26' {
                 $picked = Choose-Value -Title 'Seed' -Current $settings.Seed -Extra number -NumberMin 1 -About 'A fixed random seed for requests that do not send one. auto lets each reply vary. A request that sends its own seed wins. The next start uses the new value.' -Options @(
                     @{ Value = 'auto'; Label = 'auto'; Note = 'No seed. Each reply can vary.' },
                     @{ Value = '1'; Label = '1' }
                 )
                 if ($picked -eq 'auto' -or $picked -match '^[1-9]\d*$') { $settings.Seed = $picked }
             }
-            '28' { $settings.LayerSplit = Choose-Value -Title 'Layer split' -Current $settings.LayerSplit -Extra number -About 'A test split of the layers. auto leaves the engine''s own split. A number is the first layer of the split.' -Options @(
+            '27' { $settings.LayerSplit = Choose-Value -Title 'Layer split' -Current $settings.LayerSplit -Extra number -About 'A test split of the layers. auto leaves the engine''s own split. A number is the first layer of the split.' -Options @(
                     @{ Value = 'auto'; Label = 'auto' }
                 ) }
-            '29' { $settings.Window = Choose-Value -Title 'Window' -Current $settings.Window -Extra number -NumberMin 1 -About 'The short token window used under the prompt chunk. auto leaves the engine value, which has been 16 on this PC.' -Options @(
+            '28' { $settings.Window = Choose-Value -Title 'Window' -Current $settings.Window -Extra number -NumberMin 1 -About 'The short token window used under the prompt chunk. auto leaves the engine value, which has been 16 on this PC.' -Options @(
                     @{ Value = 'auto'; Label = 'auto'; Note = 'The engine chooses. The last start used 16.' },
                     @{ Value = '16'; Label = '16' }
                 ) }
-            '30' {
+            '29' {
                 $settings.Verbose = Choose-Value -Title 'Verbose' -Current $settings.Verbose -About 'More engine lines in the log. The Strata window already prints the log while the model runs.' -Options @(
                     @{ Value = 'off'; Label = 'off' },
                     @{ Value = 'on'; Label = 'on' }
                 )
             }
-            '31' {
+            '30' {
                 $picked = Choose-Value -Title 'Thinking budget' -Current $settings.ReasoningBudget -Extra number -NumberMin 0 -About 'The most tokens a reply may spend thinking before the answer. 32768 is Strata''s DeepSeek default. This sits inside the output cap. A request can send its own budget. The next start uses the new value.' -Options @(
                     @{ Value = '32768'; Label = '32768'; Note = 'The default.' },
                     @{ Value = '16384'; Label = '16384' },
@@ -1290,7 +1286,7 @@ function Edit-Model($model) {
                 )
                 if ($picked -match '^\d+$') { $settings.ReasoningBudget = $picked }
             }
-            '32' {
+            '31' {
                 $picked = Choose-Value -Title 'Output tokens' -Current $settings.MaxTokens -Extra number -NumberMin 1 -About 'The most tokens a reply may generate when the request does not name max_tokens. Thinking and the answer share this cap. The prompt is separate. Prompt plus this cap share the context window. A long prompt shortens the cap to the room left. A request that sends max_tokens uses that instead. The next start uses the new value.' -Options @(
                     @{ Value = '131072'; Label = '131072'; Note = 'The default. 128K.' },
                     @{ Value = '8192'; Label = '8192' },
@@ -1301,17 +1297,17 @@ function Edit-Model($model) {
                 )
                 if ($picked -match '^\d+$') { $settings.MaxTokens = $picked }
             }
-            '33' { $settings.TopP = Choose-Value -Title 'Top P' -Current $settings.TopP -Extra float -FloatMin 0.01 -FloatMax 1 -About 'Keeps the most likely words until their chances add up to this. 1.0 considers every word. Used when a request does not send top_p. The next start uses the new value.' -Options @(
+            '32' { $settings.TopP = Choose-Value -Title 'Top P' -Current $settings.TopP -Extra float -FloatMin 0.01 -FloatMax 1 -About 'Keeps the most likely words until their chances add up to this. 1.0 considers every word. Used when a request does not send top_p. The next start uses the new value.' -Options @(
                     @{ Value = '1.0'; Label = '1.0'; Note = 'OpenRouter''s value. Every word can be chosen.' },
                     @{ Value = '0.95'; Label = '0.95' },
                     @{ Value = '0.9'; Label = '0.9' }
                 ) }
-            '34' { $settings.MinP = Choose-Value -Title 'Min P' -Current $settings.MinP -Extra float -FloatMin 0 -FloatMax 1 -About 'Drops words that are too unlikely next to the best word. 0 leaves this off. Used when a request does not send min_p. The next start uses the new value.' -Options @(
+            '33' { $settings.MinP = Choose-Value -Title 'Min P' -Current $settings.MinP -Extra float -FloatMin 0 -FloatMax 1 -About 'Drops words that are too unlikely next to the best word. 0 leaves this off. Used when a request does not send min_p. The next start uses the new value.' -Options @(
                     @{ Value = '0.0'; Label = '0'; Note = 'Off. OpenRouter''s value.' },
                     @{ Value = '0.05'; Label = '0.05' },
                     @{ Value = '0.1'; Label = '0.1' }
                 ) }
-            '35' {
+            '34' {
                 $picked = Choose-Value -Title 'Top K' -Current $settings.TopK -Extra number -NumberMin 1 -About 'Only the K most likely words are considered. off is OpenRouter''s 0, and this server cannot store 0, so the field is left out. A number must be from 1 to 64. A request can still send its own. The next start uses the new value.' -Options @(
                     @{ Value = 'off'; Label = 'off'; Note = 'No cap. Same as OpenRouter''s 0.' },
                     @{ Value = '20'; Label = '20' },
@@ -1321,41 +1317,41 @@ function Edit-Model($model) {
                 if ($picked -eq 'off') { $settings.TopK = 'off' }
                 elseif ($picked -match '^\d+$' -and [int]$picked -ge 1 -and [int]$picked -le 64) { $settings.TopK = $picked }
             }
-            '36' { $settings.FrequencyPenalty = Choose-Value -Title 'Frequency penalty' -Current $settings.FrequencyPenalty -Extra float -FloatMin 0 -FloatMax 2 -About 'Makes a word less likely the more often it has already appeared. 0 is off. Used when a request does not send frequency_penalty. The next start uses the new value.' -Options @(
+            '35' { $settings.FrequencyPenalty = Choose-Value -Title 'Frequency penalty' -Current $settings.FrequencyPenalty -Extra float -FloatMin 0 -FloatMax 2 -About 'Makes a word less likely the more often it has already appeared. 0 is off. Used when a request does not send frequency_penalty. The next start uses the new value.' -Options @(
                     @{ Value = '0.0'; Label = '0'; Note = 'Off. OpenRouter''s value.' },
                     @{ Value = '0.5'; Label = '0.5' },
                     @{ Value = '1.0'; Label = '1.0' }
                 ) }
-            '37' { $settings.PresencePenalty = Choose-Value -Title 'Presence penalty' -Current $settings.PresencePenalty -Extra float -FloatMin 0 -FloatMax 2 -About 'Makes a word less likely once it has appeared at all. 0 is off. Used when a request does not send presence_penalty. The next start uses the new value.' -Options @(
+            '36' { $settings.PresencePenalty = Choose-Value -Title 'Presence penalty' -Current $settings.PresencePenalty -Extra float -FloatMin 0 -FloatMax 2 -About 'Makes a word less likely once it has appeared at all. 0 is off. Used when a request does not send presence_penalty. The next start uses the new value.' -Options @(
                     @{ Value = '0.0'; Label = '0'; Note = 'Off. OpenRouter''s value.' },
                     @{ Value = '0.5'; Label = '0.5' },
                     @{ Value = '1.5'; Label = '1.5' }
                 ) }
-            '38' { $settings.RepetitionPenalty = Choose-Value -Title 'Repetition penalty' -Current $settings.RepetitionPenalty -Extra float -FloatMin 0.01 -FloatMax 2 -About 'Scales down words that already appeared. 1 is off. Used when a request does not send repetition_penalty. The next start uses the new value.' -Options @(
+            '37' { $settings.RepetitionPenalty = Choose-Value -Title 'Repetition penalty' -Current $settings.RepetitionPenalty -Extra float -FloatMin 0.01 -FloatMax 2 -About 'Scales down words that already appeared. 1 is off. Used when a request does not send repetition_penalty. The next start uses the new value.' -Options @(
                     @{ Value = '1.0'; Label = '1'; Note = 'Off. OpenRouter''s value.' },
                     @{ Value = '1.05'; Label = '1.05' },
                     @{ Value = '1.1'; Label = '1.1' },
                     @{ Value = '1.2'; Label = '1.2' }
                 ) }
-            '39' { $settings.ReasoningEffort = Choose-Value -Title 'Reasoning effort' -Current $settings.ReasoningEffort -About 'How hard the model thinks when a request does not name an effort. max is the saved value. none turns thinking off. A request can send its own. The next start uses the new value.' -Options @(
+            '38' { $settings.ReasoningEffort = Choose-Value -Title 'Reasoning effort' -Current $settings.ReasoningEffort -About 'How hard the model thinks when a request does not name an effort. max is the saved value. none turns thinking off. A request can send its own. The next start uses the new value.' -Options @(
                     @{ Value = 'max'; Label = 'max'; Note = 'The default. Effort 100.' },
                     @{ Value = 'high'; Label = 'high'; Note = 'Effort 75.' },
                     @{ Value = 'low'; Label = 'low'; Note = 'Effort 50.' },
                     @{ Value = 'none'; Label = 'none'; Note = 'No thinking.' }
                 ) }
-            '40' {
+            '39' {
                 $picked = Choose-Value -Title 'Stop' -Current $settings.Stop -Extra text -About 'A text ending for requests that do not send stop. auto means no ending. The reply stops when that text would begin, and the text itself is not sent. A request that sends stop or stop_sequences wins. The next start uses the new value.' -Options @(
                     @{ Value = 'auto'; Label = 'auto'; Note = 'No stop text.' }
                 )
                 $settings.Stop = $picked
             }
-            '41' {
+            '40' {
                 $settings.ArenaPin = Choose-Value -Title 'Arena pin' -Current $settings.ArenaPin -About 'On registers the copied experts with the GPU, so prompts read them in place. Task Manager counts that RAM as shared GPU memory. Off leaves the copies in ordinary RAM and stages them through a small buffer.' -Options @(
                     @{ Value = 'on'; Label = 'on'; Note = 'The default. Pin the copied experts.' },
                     @{ Value = 'off'; Label = 'off'; Note = 'Ordinary RAM. Shared GPU memory stays small.' }
                 )
             }
-            '42' {
+            '41' {
                 $settings.IdleMinutes = Choose-Value -Title 'Unload when idle' -Current $settings.IdleMinutes -Extra number -NumberMin 1 -About 'Minutes with no requests before the model leaves memory. The server stays up. The next request loads the model again, which takes the same time as a fresh start. off keeps it loaded.' -Options @(
                     @{ Value = 'off'; Label = 'off'; Note = 'The default. Stay loaded.' },
                     @{ Value = '10'; Label = '10 min'; Note = 'Unload after 10 minutes idle.' },

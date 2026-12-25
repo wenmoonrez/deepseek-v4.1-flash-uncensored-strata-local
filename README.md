@@ -34,18 +34,20 @@ hf download AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF --includ
 hf download AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF --include "mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf" --local-dir .
 ```
 
-This launcher's menu row is the uncensored Q2_K-Fast pack. That row is option 1. Option 2 is the desktop app, and it is not recommended.
+This launcher's menu row is the uncensored Q2_K-Fast pack. The launch is the Strata terminal.
 
-## Option 1. Terminal (recommended)
+## Terminal
 
-`Strata.bat` is the way to run this pack. It writes `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and starts `python -m serve.server` from `%LOCALAPPDATA%\Strata\terminal\current`. The server listens on `0.0.0.0:8081`. The model id is `deepseek-v4.1-flash`. Saved chats are `slot-*.bin` in `launch\ds4-slots`. When the patched engine is on this PC, the launcher points that launch file at it, and a chat that contains pictures is saved with the text chats. See `image-slots`.
+`Strata.bat` is the way to run this pack. It writes `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and starts `python -m serve.server` from `%LOCALAPPDATA%\Strata\terminal\current`. This copy uses Strata terminal 0.2.42, build 0.1.94, and `strata-dsv41` 0.1.94. The server listens on `0.0.0.0:8081`. The model id is `deepseek-v4.1-flash`. Saved chats are `slot-*.bin` in `launch\ds4-slots`. The launcher points that launch file at the 0.1.94 DeepSeek engine.
 
 ```text
-%LOCALAPPDATA%\Strata\terminal\current\          junction to terminal\0.1.59
+%LOCALAPPDATA%\Strata\terminal\current\          junction to terminal\0.1.94
   strata.py
   serve\
   python\
-  engine-dsv41\
+%LOCALAPPDATA%\Strata\components\shapes\dsv41\engine\
+  0.1.94-windows-x86_64-cuda-cuda13\
+    strata-dsv41.exe
 %LOCALAPPDATA%\Strata\launch\
   ist-das-2-25bpw-256k.json
   ds4-slots\
@@ -65,52 +67,14 @@ This launcher's menu row is the uncensored Q2_K-Fast pack. That row is option 1.
 
 `maya-ds4` is the pack folder the launch file's `--pack` path names. Strata writes that folder name. The server is still `strata-dsv41`.
 
-The launch file's `--pack` path is the prepared pack. A folder of the same weight files from an earlier download still works when that path names it. The menu does not read the GUI settings file.
-
-## Option 2. Desktop GUI (not recommended)
-
-Use the desktop app only if you want the Strata window. The terminal in option 1 is the supported launch. The app that still starts DeepSeek is Strata 0.2.13. The current public installer is 0.2.28, and 0.2.14 and newer do not start this model. Install 0.2.13 and do not press Update Strata.
-
-[Strata-0.2.13-windows-x64-setup.exe](https://github.com/Niko1221/Strata/releases/download/v0.2.13/Strata-0.2.13-windows-x64-setup.exe) is 113,296,921 bytes. Strata is MIT.
-
-`gui/strata-deepseek-v4.1-flash-ist-das-2.25bpw.json` is the old 1017 desktop template. It is not the pack option 1 starts. It has the download links for the installer, the four 1017 shards, the Engram file, the drafter, and the picture file. The app ignores the `downloads`, `id`, `label`, `note`, and `client` keys. Fill in `exe`, `--pack`, `tokenizer`, `cwd`, `log`, and `lib_dirs` for the PC, then save it as `%LOCALAPPDATA%\Strata\install\strata-deepseek-v4.1-flash-ist-das-2.25bpw.json`. Preparing the model in the app does not change the option 1 launch file.
-
-The name the GUI server lists is `deepseek-v4.1-flash-ist-das-2.25bpw`. `deepseek41-ist-das-2.25bpw` is an alias of that same load. The desktop app answers on `http://127.0.0.1:47832/v1`. Another PC on the LAN uses this PC's LAN address and port 47832.
-
-Stock 0.2.13 accepts reasoning effort `none`, `low`, `medium`, or `high`. This option uses `100`, which this pack's template reads as the top level. If the settings screen rejects `100`, set that one value to `high`.
-
-```text
-%LOCALAPPDATA%\Programs\Strata\
-  strata-desktop.exe
-%LOCALAPPDATA%\Strata\install\
-  strata-deepseek-v4.1-flash-ist-das-2.25bpw.json
-  engine-dsv41\0.1.59-windows-x86_64-cuda-cuda13\strata-dsv41.exe
-  ds4-slots\
-  ds-pictures\
-<data>\
-  strata-atomic-xs\
-    models\deepseek-v4.1-flash-IST-DAS-2.25bpw\     junction to the weight folder
-    models\deepseek-v4.1-flash-shared\
-      DeepSeek-V4.1-Flash-Engram-IQ4_NL.gguf
-      dspark-DeepSeek-V4.1-Flash-1017-Q8_0.gguf
-      mmproj-BF16.gguf
-    packs\deepseek-v4.1-flash-ist-das-2.25bpw\
-      pack-source.json
-      tokenizer\
-      ds4.txt
-      engram.bin
-      expert-profile.bin
-      tensors.txt
-```
-
-The four shards stay in the weight folder the junction points at. The drafter and the picture file are the shared folder. `pack-source.json` names the weight folder. The GUI listens on `0.0.0.0:47832` and on `127.0.0.1:47831`. The engine itself stays on `127.0.0.1`.
+The launch file's `--pack` path is the prepared pack. A folder of the same weight files from an earlier download still works when that path names it. Engine 0.1.94 does not take `--eos` or `--vision-lazy`. The stop token stays 1 inside the engine. The picture tower loads with the model when vision is on.
 
 The uncensored edit and its measurements are on the [1214 card](https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF).
 
 ## How to start it
 
-1. Install Strata and let it download the DeepSeek engine for your GPU.
-2. Put the seven Q2_K-Fast shards and the picture file where option 1 can see them. See "Option 1. Terminal".
+1. Install the Strata terminal and the DeepSeek engine for your GPU. This launch uses terminal 0.2.42 and `strata-dsv41` 0.1.94.
+2. Put the seven Q2_K-Fast shards and the picture file where the terminal launch can see them. See "Terminal".
 3. Double-click `Strata.bat`.
 4. Choose `1` for Q2_K-Fast, then `S` to start.
 
@@ -289,7 +253,7 @@ Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
 
 `CLAUDE_CODE_EFFORT_LEVEL` set to `max` is what keeps max effort as the default. Claude Code does not keep `max` from `effortLevel` or from `modelSettings`. Those keys accept `low`, `medium`, `high`, and `xhigh`.
 
-This launcher listens on 8081. The Strata GUI run config in `gui` says port 8080. Point Claude Code at the port the running server is using. Reload the VS Code window after the URL or the token changes.
+This launcher listens on 8081. Point Claude Code at that port. Reload the VS Code window after the URL or the token changes.
 
 ## Cursor
 
@@ -332,11 +296,11 @@ Q on the stats screen asks the server to unload. The server writes the conversat
 
 `clear-standby.bat` and `clear-standby.ps1` are a separate tool. They sit next to `Strata.bat`. Double-click the bat. It runs the script beside it, asks Windows for administrator approval, and clears the standby list: RAM Windows is holding as cache. It does not start Strata, unload the model, or delete chats. Cancelling the prompt leaves the standby list as it is. Press Enter to close the window.
 
-Saved chats are `slot-*.bin` files in `%LOCALAPPDATA%\Strata\launch\ds4-slots`. The patched engine writes that folder on Q and every 10 requests, and the same conversation overwrites its own file.
+Saved chats are `slot-*.bin` files in `%LOCALAPPDATA%\Strata\launch\ds4-slots`. Q writes that folder, and the same conversation overwrites its own file.
 
-## Option 1 defaults
+## Defaults
 
-These are the settings option 1 starts with. In the menu each one is the first choice and is marked **The default**. A request that sends its own sampling or effort still overrides that request. Option 2, the desktop GUI, is not recommended. It uses these same engine numbers when its settings file is the one in `gui/`.
+These are the settings the terminal launch starts with. In the menu each one is the first choice and is marked **The default**. A request that sends its own sampling or effort still overrides that request.
 
 | Setting | Default |
 | --- | --- |
@@ -345,7 +309,7 @@ These are the settings option 1 starts with. In the menu each one is the first c
 | Experts per word | 5 |
 | Context | 1,048,576 tokens |
 | Experts in RAM | auto |
-| Vision | on, tower in RAM, loaded on the first picture |
+| Vision | on, tower in RAM |
 | DSpark | auto, which leaves it unloaded on this PC. Confidence 0.65 |
 | Parallel requests | 1. The `--parallel` flag is left out |
 | Long prompts | off |
@@ -371,7 +335,7 @@ For a local DeepSeek V4.1 Flash box, these are the ones that change fit and spee
 - **Experts in RAM.** `auto` copies them into RAM when they fit beside about 9 GB free, and leaves them on the SSD when they do not. `yes` forces the copy and, on this engine, skips saving conversations. Leave it on `auto`.
 - **VRAM reserve.** Free graphics memory for the prompt buffer. A larger reserve keeps more hot experts on the GPU. A small one builds a longer prompt chunk and a slower reply.
 - **CPU threads and experts per word.** This model picks 6 experts per token. The menu can ask for fewer. Threads are the CPU cores that compute the experts the GPU does not hold.
-- **Vision.** On, off, kept on the GPU, or loaded only when an image arrives.
+- **Vision.** On or off, and whether the picture tower stays in RAM or on the GPU.
 - **DSpark.** The 8.5 GB drafter, `DeepSeek-V4.1-Flash-1214-DSpark.gguf`. This launch does not include that file. The saved launch has no `--dspark` flag, so the engine leaves the drafter unloaded. Confidence stays at 0.65 for when it is turned on.
 - **Conversation folder and chats in RAM.** How much disk the saved chats may use.
 - **Reasoning effort, thinking budget, output cap.** Used when the request does not set them. Names this pack reads are `low` (50), `high` (75), and `max` (100).
@@ -392,10 +356,10 @@ About 304 GB for the seven shards. The Engram table is inside that download. Cop
 `http://127.0.0.1:8081/v1/chat/completions`. Model id `deepseek-v4.1-flash`. Send the API key from your launch JSON as a Bearer token.
 
 **Does quitting the window lose the chat?**  
-Q on the stats screen saves, then unloads. The patched engine also writes the folder every 10 requests, and the same conversation overwrites its own slot file. Closing with Stop, or starting a second model, leaves the chat that is only in memory unsaved. With the patched engine, that save includes a chat that contains pictures.
+Q on the stats screen saves, then unloads. The same conversation overwrites its own slot file. Closing with Stop, or starting a second model, leaves the chat that is only in memory unsaved.
 
 **Where is the picture-slot engine?**  
-`image-slots` has the engine patch and the server patch. The built `strata-dsv41` 0.1.59.1 stays on this PC, under `%USERPROFILE%\strata-deepseek-uncensored\strata-dsv41-image-slots`. The next launcher start uses it when that exe is present.
+`image-slots` keeps the old 0.1.59 patches. This launch uses `strata-dsv41` 0.1.94.
 
 **Where are the weights?**  
 [AtomicChat's uncensored Q2_K-Fast GGUF](https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF). This repo is the launcher.

@@ -14,8 +14,8 @@ It reports `strata-dsv41 0.1.59.1`. This repo keeps the patches. The exe and the
 
 On startup the patched engine removes older `DS4META2` slot files. The files from before that change were copied to `%LOCALAPPDATA%\Strata\launch\ds4-slots-meta2-backup-20261220`.
 
-`server-pictures.patch` is the matching server change. A request with pictures can keep its shared start, and that start is mapped through the expanded picture tokens. The terminal server and the desktop server on this PC already have this change. The terminal server also keeps restore points on a picture chat, and skips the picture tokens themselves.
+`server-pictures.patch` is the matching server change. A request with pictures can keep its shared start, and that start is mapped through the expanded picture tokens. The terminal server on this PC already has this change. The terminal server also keeps restore points on a picture chat, and skips the picture tokens themselves.
 
-`Strata.ps1` points the launch file at the patched engine when that exe is present. The model that is already running keeps the engine it started with. The next start loads the patched engine.
+These patches are the old 0.1.59 local fix. The current launcher starts `strata-dsv41` 0.1.94. The model that is already running keeps the engine it started with.
 
 The engine sources and the server files are MIT, from Strata. See `LICENSE`.
