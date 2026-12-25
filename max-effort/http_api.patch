@@ -1,0 +1,21 @@
+--- a/serve/server_parts/http_api.py
++++ b/serve/server_parts/http_api.py
+@@ -349,1 +349,1 @@
+-def load_shared_settings(path, warn=print, *, hy4: bool = False, muse: bool = False) -> dict:
++def load_shared_settings(path, warn=print, *, hy4: bool = False, muse: bool = False, dsv41: bool = False) -> dict:
+@@ -374,1 +374,1 @@
+-            out.update(clean_shared_defaults({key: value}, hy4=hy4, muse=muse))
++            out.update(clean_shared_defaults({key: value}, hy4=hy4, muse=muse, dsv41=dsv41))
+@@ -380,2 +380,2 @@
+-def clean_shared_defaults(d, hy4: bool = False, qwen4: bool = False, ling32: bool = False, nemochonk: bool = False,
+-                          muse: bool = False) -> dict:
++def clean_shared_defaults(d, hy4: bool = False, qwen4: bool = False, ling32: bool = False, nemochonk: bool = False,
++                          muse: bool = False, dsv41: bool = False) -> dict:
+@@ -401,3 +401,3 @@
+-            if value not in ("none", "low", "medium", "high") + (("max",) if hy4 or ling32 or nemochonk else ()) + (("xhigh",) if qwen4 or muse else ()):    # Hy4's template also has max (so does Ling's config check); Qwen4 and Muse have xhigh
+-                raise ValueError("reasoning_effort: none, off, low, medium, high or max" if hy4 or ling32 or nemochonk
+-                                 else "reasoning_effort: none, off, low, medium, high or xhigh" if qwen4 or muse
++            if value not in ("none", "low", "medium", "high") + (("max",) if hy4 or ling32 or nemochonk or dsv41 else ()) + (("xhigh",) if qwen4 or muse else ()):    # Hy4's template also has max (so does Ling's config check); DeepSeek-V4.1 has max; Qwen4 and Muse have xhigh
++                raise ValueError("reasoning_effort: none, off, low, medium, high or max" if hy4 or ling32 or nemochonk or dsv41
++                                 else "reasoning_effort: none, off, low, medium, high or xhigh" if qwen4 or muse
+                                  else "reasoning_effort: none, off, low, medium or high")

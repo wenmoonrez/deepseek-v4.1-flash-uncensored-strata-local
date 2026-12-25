@@ -827,6 +827,37 @@ function Clear-StandbyCache {
     }
 }
 
+function Replace-Once([string]$text, [string]$from, [string]$to, [string]$path) {
+    if ($text.Contains($to)) { return $text }
+    if (-not $text.Contains($from)) {
+        throw "The max-effort fix does not match $path."
+    }
+    return $text.Replace($from, $to)
+}
+
+function Apply-MaxEffortFix {
+    $root = Join-Path $env:LOCALAPPDATA 'Strata\terminal\current\serve'
+    $api = Join-Path $root 'server_parts\http_api.py'
+    $server = Join-Path $root 'server.py'
+    if (-not (Test-Path -LiteralPath $api) -or -not (Test-Path -LiteralPath $server)) {
+        throw 'The Strata terminal server files are missing.'
+    }
+    $utf8 = New-Object System.Text.UTF8Encoding $false
+    $apiText = [IO.File]::ReadAllText($api)
+    $apiText = Replace-Once $apiText 'def load_shared_settings(path, warn=print, *, hy4: bool = False, muse: bool = False) -> dict:' 'def load_shared_settings(path, warn=print, *, hy4: bool = False, muse: bool = False, dsv41: bool = False) -> dict:' $api
+    $apiText = Replace-Once $apiText 'out.update(clean_shared_defaults({key: value}, hy4=hy4, muse=muse))' 'out.update(clean_shared_defaults({key: value}, hy4=hy4, muse=muse, dsv41=dsv41))' $api
+    $apiText = Replace-Once $apiText "def clean_shared_defaults(d, hy4: bool = False, qwen4: bool = False, ling32: bool = False, nemochonk: bool = False,`n                          muse: bool = False) -> dict:" "def clean_shared_defaults(d, hy4: bool = False, qwen4: bool = False, ling32: bool = False, nemochonk: bool = False,`n                          muse: bool = False, dsv41: bool = False) -> dict:" $api
+    $apiText = Replace-Once $apiText '(("max",) if hy4 or ling32 or nemochonk else ())' '(("max",) if hy4 or ling32 or nemochonk or dsv41 else ())' $api
+    $apiText = Replace-Once $apiText 'raise ValueError("reasoning_effort: none, off, low, medium, high or max" if hy4 or ling32 or nemochonk' 'raise ValueError("reasoning_effort: none, off, low, medium, high or max" if hy4 or ling32 or nemochonk or dsv41' $api
+    [IO.File]::WriteAllText($api, $apiText, $utf8)
+
+    $serverText = [IO.File]::ReadAllText($server)
+    $serverText = Replace-Once $serverText "self.shared = clean_shared_defaults(defaults, hy4=self.hy4, nemochonk=getattr(self, `"nemochonk`", False),`n                                            muse=getattr(self, `"muse`", False))" "self.shared = clean_shared_defaults(defaults, hy4=self.hy4, nemochonk=getattr(self, `"nemochonk`", False),`n                                            muse=getattr(self, `"muse`", False), dsv41=getattr(self, `"dsv41`", False))" $server
+    $serverText = Replace-Once $serverText 'nemochonk=nemochonk_kind.is_nemochonk(cfg), muse=svc.muse).get("reasoning_effort")' 'nemochonk=nemochonk_kind.is_nemochonk(cfg), muse=svc.muse, dsv41=dsv41_kind.is_dsv41(cfg)).get("reasoning_effort")' $server
+    $serverText = Replace-Once $serverText 'svc.shared = load_shared_settings(svc.shared_path, hy4=svc.hy4, muse=svc.muse)' 'svc.shared = load_shared_settings(svc.shared_path, hy4=svc.hy4, muse=svc.muse, dsv41=svc.dsv41)' $server
+    [IO.File]::WriteAllText($server, $serverText, $utf8)
+}
+
 function Use-ImageSlotEngine([string]$configPath) {
     $exe = Join-Path $env:LOCALAPPDATA 'Strata\components\shapes\dsv41\engine\0.1.94-windows-x86_64-cuda-cuda13\strata-dsv41.exe'
     $text = [IO.File]::ReadAllText($configPath)
@@ -843,6 +874,7 @@ function Use-ImageSlotEngine([string]$configPath) {
 
 function Start-Model($model) {
     if (Get-ListenerPid) { Stop-RunningModel }
+    Apply-MaxEffortFix
     Use-ImageSlotEngine $model.Config
     $outLog = Join-Path $env:TEMP 'strata-launcher.out.log'
     $errLog = Join-Path $env:TEMP 'strata-launcher.err.log'

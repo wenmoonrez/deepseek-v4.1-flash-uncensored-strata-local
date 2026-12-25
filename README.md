@@ -38,7 +38,7 @@ This launcher's menu row is the uncensored Q2_K-Fast pack. The launch is the Str
 
 ## Terminal
 
-`Strata.bat` is the way to run this pack. It writes `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and starts `python -m serve.server` from `%LOCALAPPDATA%\Strata\terminal\current`. This copy uses Strata terminal 0.2.42, build 0.1.94, and `strata-dsv41` 0.1.94. The server listens on `0.0.0.0:8081`. The model id is `deepseek-v4.1-flash`. Saved chats are `slot-*.bin` in `launch\ds4-slots`. The launcher points that launch file at the 0.1.94 DeepSeek engine.
+`Strata.bat` is the way to run this pack. It writes `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and starts `python -m serve.server` from `%LOCALAPPDATA%\Strata\terminal\current`. This copy uses Strata terminal 0.2.42, build 0.1.94, and `strata-dsv41` 0.1.94. The server listens on `0.0.0.0:8081`. The model id is `deepseek-v4.1-flash`. Saved chats are `slot-*.bin` in `launch\ds4-slots`. The launcher points that launch file at the 0.1.94 DeepSeek engine. Before the start it applies `max-effort`, so the terminal accepts `reasoning_effort` `max`.
 
 ```text
 %LOCALAPPDATA%\Strata\terminal\current\          junction to terminal\0.1.94
@@ -360,6 +360,9 @@ Q on the stats screen saves, then unloads. The same conversation overwrites its 
 
 **Where is the picture-slot engine?**  
 `image-slots` keeps the old 0.1.59 patches. This launch uses `strata-dsv41` 0.1.94.
+
+**Why does the launcher patch the terminal?**  
+Strata terminal 0.1.94 rejects `reasoning_effort` `max` after the DeepSeek engine has loaded. `max-effort` is that server fix. `Strata.bat` applies it before the start.
 
 **Where are the weights?**  
 [AtomicChat's uncensored Q2_K-Fast GGUF](https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF). This repo is the launcher.

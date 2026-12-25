@@ -1,0 +1,13 @@
+--- a/serve/server.py
++++ b/serve/server.py
+@@ -6656,2 +6656,2 @@
+-        self.shared = clean_shared_defaults(defaults, hy4=self.hy4, nemochonk=getattr(self, "nemochonk", False),
+-                                            muse=getattr(self, "muse", False))
++        self.shared = clean_shared_defaults(defaults, hy4=self.hy4, nemochonk=getattr(self, "nemochonk", False),
++                                            muse=getattr(self, "muse", False), dsv41=getattr(self, "dsv41", False))
+@@ -12393,1 +12393,1 @@
+-            svc.config_effort = clean_shared_defaults({"reasoning_effort": cfg["reasoning_effort"]}, hy4=hy4_kind.is_hy4(cfg), qwen4=qwen4_kind.is_qwen4(cfg), ling32=ling32_kind.is_ling32(cfg), nemochonk=nemochonk_kind.is_nemochonk(cfg), muse=svc.muse).get("reasoning_effort")
++            svc.config_effort = clean_shared_defaults({"reasoning_effort": cfg["reasoning_effort"]}, hy4=hy4_kind.is_hy4(cfg), qwen4=qwen4_kind.is_qwen4(cfg), ling32=ling32_kind.is_ling32(cfg), nemochonk=nemochonk_kind.is_nemochonk(cfg), muse=svc.muse, dsv41=dsv41_kind.is_dsv41(cfg)).get("reasoning_effort")
+@@ -12564,1 +12564,1 @@
+-        svc.shared = load_shared_settings(svc.shared_path, hy4=svc.hy4, muse=svc.muse)   # #4933: one unknown key no longer clears the rest
++        svc.shared = load_shared_settings(svc.shared_path, hy4=svc.hy4, muse=svc.muse, dsv41=svc.dsv41)   # #4933: one unknown key no longer clears the rest
