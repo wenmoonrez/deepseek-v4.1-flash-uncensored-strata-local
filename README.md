@@ -172,6 +172,20 @@ To keep the OpenRouter catalog out of the prompt, run **Chat: Manage Language Mo
 
 A newly published OpenRouter model starts visible. Removing the OpenRouter provider from `chatLanguageModels.json` stops that catalog from being registered. The next request after the list changes reads the prompt again. Later turns reuse the new prefix. The Strata server keeps running.
 
+## Claude Code
+
+Claude Code calls the Anthropic endpoint on this same server. The base URL stops at the port. Claude Code adds `/v1/messages` itself.
+
+Set these in `%USERPROFILE%\.claude\settings.json` and in the VS Code setting `claudeCode.environmentVariables`:
+
+| Setting | Value |
+| --- | --- |
+| `ANTHROPIC_BASE_URL` | `http://127.0.0.1:8081` |
+| `ANTHROPIC_AUTH_TOKEN` | The same key as `api_key` in the launch JSON |
+| `ANTHROPIC_MODEL` | `strata`, or `deepseek-v4.1-flash` |
+
+This launcher listens on 8081. The Strata GUI run config in `gui` says port 8080. Point Claude Code at the port the running server is using. Reload the VS Code window after the URL or the token changes. The key is not published here.
+
 ## Cursor
 
 Cursor does not call `127.0.0.1` on your PC. Its own servers build the prompt and then call the base URL, so localhost is their machine, not yours. Put a public HTTPS address in front of port 8081. Open **Cursor Settings → Models**. The screen should look like this:
