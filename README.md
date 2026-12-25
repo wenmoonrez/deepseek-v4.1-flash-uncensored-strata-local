@@ -202,8 +202,36 @@ Put this in `%APPDATA%\Code\User\settings.json`. Replace `YOUR_API_KEY` with the
             "value": "strata"
         },
         {
+            "name": "ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES",
+            "value": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking"
+        },
+        {
+            "name": "ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES",
+            "value": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking"
+        },
+        {
+            "name": "ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES",
+            "value": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking"
+        },
+        {
+            "name": "ANTHROPIC_DEFAULT_FABLE_MODEL_SUPPORTED_CAPABILITIES",
+            "value": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking"
+        },
+        {
+            "name": "ANTHROPIC_CUSTOM_MODEL_OPTION",
+            "value": "strata"
+        },
+        {
+            "name": "ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES",
+            "value": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking"
+        },
+        {
             "name": "CLAUDE_CODE_SUBAGENT_MODEL",
             "value": "strata"
+        },
+        {
+            "name": "CLAUDE_CODE_ALWAYS_ENABLE_EFFORT",
+            "value": "1"
         },
         {
             "name": "CLAUDE_CODE_MAX_CONTEXT_TOKENS",
@@ -238,7 +266,14 @@ Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
     "ANTHROPIC_DEFAULT_OPUS_MODEL": "strata",
     "ANTHROPIC_DEFAULT_HAIKU_MODEL": "strata",
     "ANTHROPIC_DEFAULT_FABLE_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION": "strata",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
     "CLAUDE_CODE_SUBAGENT_MODEL": "strata",
+    "CLAUDE_CODE_ALWAYS_ENABLE_EFFORT": "1",
     "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
     "DISABLE_AUTOUPDATER": "1",
     "DISABLE_TELEMETRY": "1",
@@ -255,6 +290,8 @@ Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
     }
   },
   "model": "opus",
+  "enableWorkflows": true,
+  "ultracode": true,
   "permissions": {
     "defaultMode": "bypassPermissions"
   }
@@ -264,6 +301,8 @@ Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
 `CLAUDE_CODE_EFFORT_LEVEL` set to `max` is what keeps max effort as the default. Claude Code does not keep `max` from `effortLevel` or from `modelSettings`. Those keys accept `low`, `medium`, `high`, and `xhigh`.
 
 `ANTHROPIC_DEFAULT_FABLE_MODEL` is the model Claude Code uses for the `fable` alias. `CLAUDE_CODE_SUBAGENT_MODEL` is the default model for subagents that were not given a model another way. Both are `strata`, the same as Sonnet, Opus, and Haiku.
+
+`ultracode` is on. Claude Code then plans a workflow for each substantive task, at the session's effort level. That level stays `max`. Ultracode starts only when workflows are on and the model supports `xhigh`. The id `strata` is not a Claude model id, so the capability lines tell Claude Code that this model supports effort, `xhigh`, and `max`. `enableWorkflows` keeps dynamic workflows on. Reload the Claude Code session after these settings change.
 
 This launcher listens on 8081. Point Claude Code at that port. Reload the VS Code window after the URL or the token changes.
 
