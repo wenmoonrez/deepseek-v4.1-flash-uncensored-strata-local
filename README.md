@@ -140,15 +140,15 @@ A newly published OpenRouter model starts visible. Removing the OpenRouter provi
 
 Claude Code calls the Anthropic endpoint on this same server. The base URL stops at the port. Claude Code adds `/v1/messages` itself. This launcher listens on 8081. Point both harnesses at that port.
 
-`set NAME=value` in a command window lasts only for that window. The next terminal, and VS Code, start without those values. `Set-Claude.bat` first prints the current Windows environment, the Claude CLI settings in `%USERPROFILE%\.claude`, and the Claude VS Code settings, including the token value. It then prints a plan for each entry: `KEEP` leaves the value already set, `ADD` writes a missing entry, `UPDATE` replaces the current value, and `DELETE` removes an entry. Before it asks for `YES`, it lists the three locations it can write: the Windows user environment, `%USERPROFILE%\.claude\settings.json`, and `%APPDATA%\Code\User\settings.json`. A location marked `WRITE` will be changed. A location marked `KEEP` is left alone. The API key comes from `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json`. If that file has no key, the script keeps the token already set in the user environment or in those settings files. It does not start or stop the model.
+`set NAME=value` in a command window lasts only for that window. The next terminal, and VS Code, start without those values. `Set-ClaudeStrata.bat` first prints the current Windows environment, the Claude CLI settings in `%USERPROFILE%\.claude`, and the Claude VS Code settings, including the token value. It then prints a plan for each entry: `KEEP` leaves the value already set, `ADD` writes a missing entry, `UPDATE` replaces the current value, and `DELETE` removes an entry. Before it asks for `YES`, it lists the three locations it can write: the Windows user environment, `%USERPROFILE%\.claude\settings.json`, and `%APPDATA%\Code\User\settings.json`. A location marked `WRITE` will be changed. A location marked `KEEP` is left alone. The API key comes from `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json`. If that file has no key, the script keeps the token already set in the user environment or in those settings files. It does not start or stop the model.
 
-Double-click `Set-Claude.bat`, or run:
+Double-click `Set-ClaudeStrata.bat`, or run:
 
 ```text
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Set-Claude.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Set-ClaudeStrata.ps1
 ```
 
-`Set-Claude.ps1 -Show` prints the current values and the plan, and leaves the files alone. `Set-Claude.ps1 -Yes` writes without asking. After a write, open a new terminal and reload the VS Code window. A process that was already open keeps the environment it started with.
+`Set-ClaudeStrata.ps1 -Show` prints the current values and the plan, and leaves the files alone. `Set-ClaudeStrata.ps1 -Yes` writes without asking. After a write, open a new terminal and reload the VS Code window. A process that was already open keeps the environment it started with.
 
 The script sets these Windows user values. Replace `YOUR_API_KEY` with the `api_key` from the launch JSON if you set them by hand. The key is not published here.
 
@@ -180,7 +180,7 @@ DISABLE_TELEMETRY=1
 
 ### Claude CLI harness
 
-The CLI reads `%USERPROFILE%\.claude\settings.json`. The `env` block is what that process uses. Put this file there, or let `Set-Claude.bat` merge it. Use the same key.
+The CLI reads `%USERPROFILE%\.claude\settings.json`. The `env` block is what that process uses. Put this file there, or let `Set-ClaudeStrata.bat` merge it. Use the same key.
 
 ```json
 {
@@ -227,7 +227,7 @@ Start a new `claude` session after this file changes. A session that is already 
 
 ### Claude VS Code harness
 
-The VS Code extension reads `%APPDATA%\Code\User\settings.json`. `claudeCode.environmentVariables` is the list that harness passes to Claude Code. Other VS Code keys in that file can stay. Put these keys there, or let `Set-Claude.bat` merge them.
+The VS Code extension reads `%APPDATA%\Code\User\settings.json`. `claudeCode.environmentVariables` is the list that harness passes to Claude Code. Other VS Code keys in that file can stay. Put these keys there, or let `Set-ClaudeStrata.bat` merge them.
 
 ```json
 {
@@ -347,7 +347,7 @@ Reload the VS Code window after the URL, the token, or this list changes.
 
 The base URL is `https://openrouter.ai/api`. Claude Code adds `/v1/messages` itself, so the URL does not end in `/v1`. The OpenRouter key goes in `ANTHROPIC_AUTH_TOKEN`. `ANTHROPIC_API_KEY` is written as a blank value so Claude Code does not fall back to an Anthropic login. Every model tier is set to the slug in the JSON. The default slug is `deepseek/deepseek-v4.1-flash-1214:floor[1m]`. `:floor` tells OpenRouter to route to the cheapest endpoint for that model. The `[1m]` marker stays at the end so Claude Code keeps the 1M-token window. Claude Code strips `[1m]` before it sends the request, and OpenRouter then receives `deepseek/deepseek-v4.1-flash-1214:floor`.
 
-The script writes the same extra Claude values as `Set-Claude.bat`: the capability lines, context and output limits, thinking budget, max effort, telemetry off, autoupdater off, and nonessential traffic off. It also writes the same VS Code Claude flags, `ultracode`, `enableWorkflows`, and `bypassPermissions`.
+The script writes the same extra Claude values as `Set-ClaudeStrata.bat`: the capability lines, context and output limits, thinking budget, max effort, telemetry off, autoupdater off, and nonessential traffic off. It also writes the same VS Code Claude flags, `ultracode`, `enableWorkflows`, and `bypassPermissions`.
 
 Double-click `Set-ClaudeOpenRouter.bat`, or run:
 
@@ -355,7 +355,7 @@ Double-click `Set-ClaudeOpenRouter.bat`, or run:
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Set-ClaudeOpenRouter.ps1
 ```
 
-The script prints the current values, the change plan, and which of the three locations it will write. Type `YES` to apply that plan. `Set-ClaudeOpenRouter.ps1 -Show` prints the current values and the plan, and leaves the files alone. `Set-ClaudeOpenRouter.ps1 -Yes` writes without asking. `Set-Claude.bat` switches the same three locations back to the local server.
+The script prints the current values, the change plan, and which of the three locations it will write. Type `YES` to apply that plan. `Set-ClaudeOpenRouter.ps1 -Show` prints the current values and the plan, and leaves the files alone. `Set-ClaudeOpenRouter.ps1 -Yes` writes without asking. `Set-ClaudeStrata.bat` switches the same three locations back to the local server.
 
 The script sets these Windows user values. Replace `YOUR_OPENROUTER_KEY` with the key from `openrouter-claude.json` if you set them by hand. The key is not published here.
 
