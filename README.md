@@ -138,31 +138,97 @@ A newly published OpenRouter model starts visible. Removing the OpenRouter provi
 
 ## Claude Code
 
-Claude Code calls the Anthropic endpoint on this same server. The base URL stops at the port. Claude Code adds `/v1/messages` itself.
+Claude Code calls the Anthropic endpoint on this same server. The base URL stops at the port. Claude Code adds `/v1/messages` itself. This launcher listens on 8081. Point both harnesses at that port.
 
-Put this in `%APPDATA%\Code\User\settings.json`. Replace `YOUR_API_KEY` with the `api_key` from the launch JSON. The key is not published here.
+`set NAME=value` in a command window lasts only for that window. The next terminal, and VS Code, start without those values. `Set-ClaudeEnv.bat` writes the names into the Windows user environment, then merges the same values into the Claude CLI settings and the Claude VS Code settings. It reads the API key from `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and does not print it. It does not start or stop the model.
+
+Double-click `Set-ClaudeEnv.bat`, or run:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Set-ClaudeEnv.ps1
+```
+
+`Set-ClaudeEnv.ps1 -Show` prints the Windows user values and leaves the files alone. The token is shown as `<set>`. After a write, open a new terminal and reload the VS Code window. A process that was already open keeps the environment it started with.
+
+The script sets these Windows user values. Replace `YOUR_API_KEY` with the `api_key` from the launch JSON if you set them by hand. The key is not published here.
+
+```text
+ANTHROPIC_BASE_URL=http://127.0.0.1:8081
+ANTHROPIC_AUTH_TOKEN=YOUR_API_KEY
+ANTHROPIC_MODEL=strata
+ANTHROPIC_SMALL_FAST_MODEL=strata
+ANTHROPIC_DEFAULT_SONNET_MODEL=strata
+ANTHROPIC_DEFAULT_OPUS_MODEL=strata
+ANTHROPIC_DEFAULT_HAIKU_MODEL=strata
+ANTHROPIC_DEFAULT_FABLE_MODEL=strata
+ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+ANTHROPIC_DEFAULT_FABLE_MODEL_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+ANTHROPIC_CUSTOM_MODEL_OPTION=strata
+ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+CLAUDE_CODE_SUBAGENT_MODEL=strata
+CLAUDE_CODE_ALWAYS_ENABLE_EFFORT=1
+CLAUDE_CODE_MAX_CONTEXT_TOKENS=1048576
+CLAUDE_CODE_MAX_OUTPUT_TOKENS=131072
+CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+CLAUDE_CODE_EFFORT_LEVEL=max
+DISABLE_AUTOUPDATER=1
+DISABLE_TELEMETRY=1
+```
+
+### Claude CLI harness
+
+The CLI reads `%USERPROFILE%\.claude\settings.json`. The `env` block is what that process uses. Put this file there, or let `Set-ClaudeEnv.bat` merge it. Use the same key.
 
 ```json
 {
-    "explorer.confirmDragAndDrop": false,
-    "chat.tools.terminal.autoApprove": {
-        "git stash": true,
-        "git checkout": true
-    },
-    "chat.editing.autoAcceptDelay": 10,
-    "chat.editor.localAgent.enabled": true,
-    "chat.defaultToCopilotHarness": false,
-    "chat.editor.preferCopilotHarness": false,
-    "chat.agent.maxRequests": 50000,
-    "chat.tools.urls.autoApprove": {
-        "https://code.visualstudio.com": true,
-        "https://github.com/microsoft/vscode/wiki/*": true,
-        "https://github.com": {
-            "approveRequest": false,
-            "approveResponse": true
-        }
-    },
-    "chat.viewSessions.orientation": "stacked",
+  "env": {
+    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8081",
+    "ANTHROPIC_AUTH_TOKEN": "YOUR_API_KEY",
+    "ANTHROPIC_MODEL": "strata",
+    "ANTHROPIC_SMALL_FAST_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL": "strata",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "ANTHROPIC_DEFAULT_FABLE_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION": "strata",
+    "ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "strata",
+    "CLAUDE_CODE_ALWAYS_ENABLE_EFFORT": "1",
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "DISABLE_TELEMETRY": "1",
+    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1048576",
+    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "131072",
+    "CLAUDE_CODE_EFFORT_LEVEL": "max"
+  },
+  "modelSettings": {
+    "strata": {
+      "effortLevel": "max"
+    }
+  },
+  "model": "fable",
+  "enableWorkflows": true,
+  "ultracode": true,
+  "permissions": {
+    "defaultMode": "bypassPermissions"
+  }
+}
+```
+
+Start a new `claude` session after this file changes. A session that is already open keeps the settings it loaded.
+
+### Claude VS Code harness
+
+The VS Code extension reads `%APPDATA%\Code\User\settings.json`. `claudeCode.environmentVariables` is the list that harness passes to Claude Code. Other VS Code keys in that file can stay. Put these keys there, or let `Set-ClaudeEnv.bat` merge them.
+
+```json
+{
     "claudeCode.newLook": true,
     "claudeCode.hideOnboarding": true,
     "claudeCode.disableLoginPrompt": true,
@@ -239,7 +305,7 @@ Put this in `%APPDATA%\Code\User\settings.json`. Replace `YOUR_API_KEY` with the
         },
         {
             "name": "CLAUDE_CODE_MAX_OUTPUT_TOKENS",
-            "value": "65536"
+            "value": "131072"
         },
         {
             "name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
@@ -248,63 +314,26 @@ Put this in `%APPDATA%\Code\User\settings.json`. Replace `YOUR_API_KEY` with the
         {
             "name": "CLAUDE_CODE_EFFORT_LEVEL",
             "value": "max"
+        },
+        {
+            "name": "DISABLE_AUTOUPDATER",
+            "value": "1"
+        },
+        {
+            "name": "DISABLE_TELEMETRY",
+            "value": "1"
         }
     ]
 }
 ```
 
-Put this in `%USERPROFILE%\.claude\settings.json`. Use the same key.
-
-```json
-{
-  "env": {
-    "ANTHROPIC_BASE_URL": "http://127.0.0.1:8081",
-    "ANTHROPIC_AUTH_TOKEN": "YOUR_API_KEY",
-    "ANTHROPIC_MODEL": "strata",
-    "ANTHROPIC_SMALL_FAST_MODEL": "strata",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL": "strata",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL": "strata",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "strata",
-    "ANTHROPIC_DEFAULT_FABLE_MODEL": "strata",
-    "ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
-    "ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
-    "ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
-    "ANTHROPIC_DEFAULT_FABLE_MODEL_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
-    "ANTHROPIC_CUSTOM_MODEL_OPTION": "strata",
-    "ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES": "effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking",
-    "CLAUDE_CODE_SUBAGENT_MODEL": "strata",
-    "CLAUDE_CODE_ALWAYS_ENABLE_EFFORT": "1",
-    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
-    "DISABLE_AUTOUPDATER": "1",
-    "DISABLE_TELEMETRY": "1",
-    "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1048576",
-    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "65536",
-    "CLAUDE_CODE_EFFORT_LEVEL": "max"
-  },
-  "modelSettings": {
-    "claude-opus-5-6": {
-      "effortLevel": "xhigh"
-    },
-    "strata": {
-      "effortLevel": "max"
-    }
-  },
-  "model": "opus",
-  "enableWorkflows": true,
-  "ultracode": true,
-  "permissions": {
-    "defaultMode": "bypassPermissions"
-  }
-}
-```
+Reload the VS Code window after the URL, the token, or this list changes.
 
 `CLAUDE_CODE_EFFORT_LEVEL` set to `max` is what keeps max effort as the default. Claude Code does not keep `max` from `effortLevel` or from `modelSettings`. Those keys accept `low`, `medium`, `high`, and `xhigh`.
 
 `ANTHROPIC_DEFAULT_FABLE_MODEL` is the model Claude Code uses for the `fable` alias. `CLAUDE_CODE_SUBAGENT_MODEL` is the default model for subagents that were not given a model another way. Both are `strata`, the same as Sonnet, Opus, and Haiku.
 
 `ultracode` is on. Claude Code then plans a workflow for each substantive task, at the session's effort level. That level stays `max`. Ultracode starts only when workflows are on and the model supports `xhigh`. The id `strata` is not a Claude model id, so the capability lines tell Claude Code that this model supports effort, `xhigh`, and `max`. `enableWorkflows` keeps dynamic workflows on. Reload the Claude Code session after these settings change.
-
-This launcher listens on 8081. Point Claude Code at that port. Reload the VS Code window after the URL or the token changes.
 
 ## Cursor
 
