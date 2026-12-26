@@ -140,15 +140,15 @@ A newly published OpenRouter model starts visible. Removing the OpenRouter provi
 
 Claude Code calls the Anthropic endpoint on this same server. The base URL stops at the port. Claude Code adds `/v1/messages` itself. This launcher listens on 8081. Point both harnesses at that port.
 
-`set NAME=value` in a command window lasts only for that window. The next terminal, and VS Code, start without those values. `Set-ClaudeEnv.bat` writes the names into the Windows user environment, then merges the same values into the Claude CLI settings and the Claude VS Code settings. It reads the API key from `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json` and does not print it. It does not start or stop the model.
+`set NAME=value` in a command window lasts only for that window. The next terminal, and VS Code, start without those values. `Set-Claude.bat` first prints the current Windows environment, the Claude CLI settings in `%USERPROFILE%\.claude`, and the Claude VS Code settings, including the token value. It then prints a plan for each entry: `KEEP` leaves the value already set, `ADD` writes a missing entry, `UPDATE` replaces the current value, and `DELETE` removes an entry. Before it asks for `YES`, it lists the three locations it can write: the Windows user environment, `%USERPROFILE%\.claude\settings.json`, and `%APPDATA%\Code\User\settings.json`. A location marked `WRITE` will be changed. A location marked `KEEP` is left alone. The API key comes from `%LOCALAPPDATA%\Strata\launch\ist-das-2-25bpw-256k.json`. If that file has no key, the script keeps the token already set in the user environment or in those settings files. It does not start or stop the model.
 
-Double-click `Set-ClaudeEnv.bat`, or run:
+Double-click `Set-Claude.bat`, or run:
 
 ```text
-powershell -NoProfile -ExecutionPolicy Bypass -File .\Set-ClaudeEnv.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Set-Claude.ps1
 ```
 
-`Set-ClaudeEnv.ps1 -Show` prints the Windows user values and leaves the files alone. The token is shown as `<set>`. After a write, open a new terminal and reload the VS Code window. A process that was already open keeps the environment it started with.
+`Set-Claude.ps1 -Show` prints the current values and the plan, and leaves the files alone. `Set-Claude.ps1 -Yes` writes without asking. After a write, open a new terminal and reload the VS Code window. A process that was already open keeps the environment it started with.
 
 The script sets these Windows user values. Replace `YOUR_API_KEY` with the `api_key` from the launch JSON if you set them by hand. The key is not published here.
 
@@ -171,6 +171,7 @@ CLAUDE_CODE_SUBAGENT_MODEL=strata
 CLAUDE_CODE_ALWAYS_ENABLE_EFFORT=1
 CLAUDE_CODE_MAX_CONTEXT_TOKENS=1048576
 CLAUDE_CODE_MAX_OUTPUT_TOKENS=131072
+MAX_THINKING_TOKENS=65536
 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
 CLAUDE_CODE_EFFORT_LEVEL=max
 DISABLE_AUTOUPDATER=1
@@ -179,7 +180,7 @@ DISABLE_TELEMETRY=1
 
 ### Claude CLI harness
 
-The CLI reads `%USERPROFILE%\.claude\settings.json`. The `env` block is what that process uses. Put this file there, or let `Set-ClaudeEnv.bat` merge it. Use the same key.
+The CLI reads `%USERPROFILE%\.claude\settings.json`. The `env` block is what that process uses. Put this file there, or let `Set-Claude.bat` merge it. Use the same key.
 
 ```json
 {
@@ -205,6 +206,7 @@ The CLI reads `%USERPROFILE%\.claude\settings.json`. The `env` block is what tha
     "DISABLE_TELEMETRY": "1",
     "CLAUDE_CODE_MAX_CONTEXT_TOKENS": "1048576",
     "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "131072",
+    "MAX_THINKING_TOKENS": "65536",
     "CLAUDE_CODE_EFFORT_LEVEL": "max"
   },
   "modelSettings": {
@@ -225,7 +227,7 @@ Start a new `claude` session after this file changes. A session that is already 
 
 ### Claude VS Code harness
 
-The VS Code extension reads `%APPDATA%\Code\User\settings.json`. `claudeCode.environmentVariables` is the list that harness passes to Claude Code. Other VS Code keys in that file can stay. Put these keys there, or let `Set-ClaudeEnv.bat` merge them.
+The VS Code extension reads `%APPDATA%\Code\User\settings.json`. `claudeCode.environmentVariables` is the list that harness passes to Claude Code. Other VS Code keys in that file can stay. Put these keys there, or let `Set-Claude.bat` merge them.
 
 ```json
 {
@@ -308,6 +310,10 @@ The VS Code extension reads `%APPDATA%\Code\User\settings.json`. `claudeCode.env
             "value": "131072"
         },
         {
+            "name": "MAX_THINKING_TOKENS",
+            "value": "65536"
+        },
+        {
             "name": "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC",
             "value": "1"
         },
@@ -334,6 +340,53 @@ Reload the VS Code window after the URL, the token, or this list changes.
 `ANTHROPIC_DEFAULT_FABLE_MODEL` is the model Claude Code uses for the `fable` alias. `CLAUDE_CODE_SUBAGENT_MODEL` is the default model for subagents that were not given a model another way. Both are `strata`, the same as Sonnet, Opus, and Haiku.
 
 `ultracode` is on. Claude Code then plans a workflow for each substantive task, at the session's effort level. That level stays `max`. Ultracode starts only when workflows are on and the model supports `xhigh`. The id `strata` is not a Claude model id, so the capability lines tell Claude Code that this model supports effort, `xhigh`, and `max`. `enableWorkflows` keeps dynamic workflows on. Reload the Claude Code session after these settings change.
+
+### OpenRouter
+
+`Set-ClaudeOpenRouter.bat` points the same three locations at OpenRouter instead of the local server. It reads `openrouter-claude.json` beside the script. Copy `openrouter-claude.example.json` to `openrouter-claude.json` and put your OpenRouter key in `api_key`. That file holds the base URL, the key, the model slug, and the token limits. The real key file is gitignored and is not published.
+
+The base URL is `https://openrouter.ai/api`. Claude Code adds `/v1/messages` itself, so the URL does not end in `/v1`. The OpenRouter key goes in `ANTHROPIC_AUTH_TOKEN`. `ANTHROPIC_API_KEY` is written as a blank value so Claude Code does not fall back to an Anthropic login. Every model tier is set to the slug in the JSON. The default slug is `deepseek/deepseek-v4.1-flash-1214:floor[1m]`. `:floor` tells OpenRouter to route to the cheapest endpoint for that model. The `[1m]` marker stays at the end so Claude Code keeps the 1M-token window. Claude Code strips `[1m]` before it sends the request, and OpenRouter then receives `deepseek/deepseek-v4.1-flash-1214:floor`.
+
+The script writes the same extra Claude values as `Set-Claude.bat`: the capability lines, context and output limits, thinking budget, max effort, telemetry off, autoupdater off, and nonessential traffic off. It also writes the same VS Code Claude flags, `ultracode`, `enableWorkflows`, and `bypassPermissions`.
+
+Double-click `Set-ClaudeOpenRouter.bat`, or run:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Set-ClaudeOpenRouter.ps1
+```
+
+The script prints the current values, the change plan, and which of the three locations it will write. Type `YES` to apply that plan. `Set-ClaudeOpenRouter.ps1 -Show` prints the current values and the plan, and leaves the files alone. `Set-ClaudeOpenRouter.ps1 -Yes` writes without asking. `Set-Claude.bat` switches the same three locations back to the local server.
+
+The script sets these Windows user values. Replace `YOUR_OPENROUTER_KEY` with the key from `openrouter-claude.json` if you set them by hand. The key is not published here.
+
+```text
+ANTHROPIC_BASE_URL=https://openrouter.ai/api
+ANTHROPIC_AUTH_TOKEN=YOUR_OPENROUTER_KEY
+ANTHROPIC_API_KEY=
+ANTHROPIC_MODEL=deepseek/deepseek-v4.1-flash-1214:floor[1m]
+ANTHROPIC_SMALL_FAST_MODEL=deepseek/deepseek-v4.1-flash-1214:floor[1m]
+ANTHROPIC_DEFAULT_SONNET_MODEL=deepseek/deepseek-v4.1-flash-1214:floor[1m]
+ANTHROPIC_DEFAULT_OPUS_MODEL=deepseek/deepseek-v4.1-flash-1214:floor[1m]
+ANTHROPIC_DEFAULT_HAIKU_MODEL=deepseek/deepseek-v4.1-flash-1214:floor[1m]
+ANTHROPIC_DEFAULT_FABLE_MODEL=deepseek/deepseek-v4.1-flash-1214:floor[1m]
+ANTHROPIC_DEFAULT_SONNET_MODEL_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+ANTHROPIC_DEFAULT_OPUS_MODEL_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+ANTHROPIC_DEFAULT_HAIKU_MODEL_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+ANTHROPIC_DEFAULT_FABLE_MODEL_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+ANTHROPIC_CUSTOM_MODEL_OPTION=deepseek/deepseek-v4.1-flash-1214:floor[1m]
+ANTHROPIC_CUSTOM_MODEL_OPTION_SUPPORTED_CAPABILITIES=effort,xhigh_effort,max_effort,thinking,adaptive_thinking,interleaved_thinking
+CLAUDE_CODE_SUBAGENT_MODEL=deepseek/deepseek-v4.1-flash-1214:floor[1m]
+CLAUDE_CODE_ALWAYS_ENABLE_EFFORT=1
+CLAUDE_CODE_MAX_CONTEXT_TOKENS=1048576
+CLAUDE_CODE_MAX_OUTPUT_TOKENS=131072
+MAX_THINKING_TOKENS=65536
+CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1
+CLAUDE_CODE_EFFORT_LEVEL=max
+DISABLE_AUTOUPDATER=1
+DISABLE_TELEMETRY=1
+```
+
+The CLI `env` block uses the same names. `Set-ClaudeOpenRouter.bat` merges them into `%USERPROFILE%\.claude\settings.json` and sets `model` to the slug in the JSON. The VS Code harness uses the same names in `claudeCode.environmentVariables`. After a write, open a new terminal and reload the VS Code window.
 
 ## Cursor
 
@@ -401,7 +454,7 @@ These are the settings the terminal launch starts with. In the menu each one is 
 | Top k, frequency penalty, presence penalty | off, 0, 0 |
 | Repetition penalty, seed | 1, auto |
 | Reasoning effort | max (100) |
-| Thinking budget | 32,768 tokens |
+| Thinking budget | 65,536 tokens |
 | Output tokens | 131,072 |
 | Arena pin | on |
 | Unload when idle | off |

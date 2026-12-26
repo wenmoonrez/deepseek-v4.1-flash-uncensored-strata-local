@@ -503,7 +503,7 @@ function Get-Settings([string]$path) {
         LayerSplit = $(Flag-OrAuto $text '--layer-split')
         Window = $(Flag-OrAuto $text '--window')
         Verbose = $(if (Test-Bare $text '--verbose') { 'on' } else { 'off' })
-        ReasoningBudget = $(if (Read-JsonInt $text 'reasoning_budget_tokens') { Read-JsonInt $text 'reasoning_budget_tokens' } else { '32768' })
+        ReasoningBudget = $(if (Read-JsonInt $text 'reasoning_budget_tokens') { Read-JsonInt $text 'reasoning_budget_tokens' } else { '65536' })
         MaxTokens = $(if (Read-JsonInt $text 'max_tokens') { Read-JsonInt $text 'max_tokens' } else { '131072' })
         ArenaPin = $(if ((Read-EnvString $text 'DS4_COPY_PIN') -eq '0') { 'off' } else { 'on' })
         IdleMinutes = $(if ($idle = Read-JsonInt $text 'idle_unload_s') { if ([int]$idle -le 0) { 'off' } else { [string]([int]([int]$idle / 60)) } } else { 'off' })
@@ -1314,10 +1314,10 @@ function Edit-Model($model) {
                 )
             }
             '30' {
-                $picked = Choose-Value -Title 'Thinking budget' -Current $settings.ReasoningBudget -Extra number -NumberMin 0 -About 'The most tokens a reply may spend thinking before the answer. 32768 is Strata''s DeepSeek default. This sits inside the output cap. A request can send its own budget. The next start uses the new value.' -Options @(
-                    @{ Value = '32768'; Label = '32768'; Note = 'The default.' },
+                $picked = Choose-Value -Title 'Thinking budget' -Current $settings.ReasoningBudget -Extra number -NumberMin 0 -About 'The most tokens a reply may spend thinking before the answer. 65536 is this launch''s default. This sits inside the output cap. A request can send its own budget. The next start uses the new value.' -Options @(
+                    @{ Value = '65536'; Label = '65536'; Note = 'The default. 64K.' },
                     @{ Value = '16384'; Label = '16384' },
-                    @{ Value = '65536'; Label = '65536'; Note = '64K.' },
+                    @{ Value = '32768'; Label = '32768' },
                     @{ Value = '131072'; Label = '131072'; Note = '128K.' }
                 )
                 if ($picked -match '^\d+$') { $settings.ReasoningBudget = $picked }

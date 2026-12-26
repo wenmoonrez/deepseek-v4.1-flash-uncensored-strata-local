@@ -1,0 +1,17 @@
+{
+  "base_url": "https://openrouter.ai/api",
+  "api_key": "YOUR_OPENROUTER_KEY",
+  "anthropic_api_key": "",
+  "model": "deepseek/deepseek-v4.1-flash-1214:floor[1m]",
+  "small_fast_model": "deepseek/deepseek-v4.1-flash-1214:floor[1m]",
+  "sonnet_model": "deepseek/deepseek-v4.1-flash-1214:floor[1m]",
+  "opus_model": "deepseek/deepseek-v4.1-flash-1214:floor[1m]",
+  "haiku_model": "deepseek/deepseek-v4.1-flash-1214:floor[1m]",
+  "fable_model": "deepseek/deepseek-v4.1-flash-1214:floor[1m]",
+  "custom_model": "deepseek/deepseek-v4.1-flash-1214:floor[1m]",
+  "subagent_model": "deepseek/deepseek-v4.1-flash-1214:floor[1m]",
+  "max_context_tokens": "1048576",
+  "max_output_tokens": "131072",
+  "max_thinking_tokens": "65536",
+  "effort_level": "max"
+}
